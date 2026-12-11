@@ -107,14 +107,17 @@ fn reference_index() -> usize {
 /// O idioma em uso. Antes de [`apply`], o do sistema.
 pub fn current() -> &'static Language {
     let i = CURRENT.load(Ordering::Relaxed);
-    match LANGUAGES.get(i) {
-        Some(l) => l,
-        None => {
-            let l = system_language();
-            CURRENT.store(index_of(l.code).unwrap_or(0), Ordering::Relaxed);
-            l
-        }
+    if let Some(l) = LANGUAGES.get(i) {
+        return l;
     }
+    // Só grava o idioma do sistema se ninguém escolheu um enquanto ele era
+    // descoberto: um `apply` feito por outra thread nesse meio-tempo vence.
+    let system = index_of(system_language().code).unwrap_or(0);
+    let i = match CURRENT.compare_exchange(usize::MAX, system, Ordering::Relaxed, Ordering::Relaxed) {
+        Ok(_) => system,
+        Err(chosen) => chosen,
+    };
+    &LANGUAGES[i]
 }
 
 /// Acha o idioma para um código ou etiqueta do sistema: `ptbr`, `pt-BR`,
