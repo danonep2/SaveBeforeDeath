@@ -1,59 +1,50 @@
 //! Formatação da saída no terminal (mesmos textos da interface).
 
-use chrono::{DateTime, Local, Utc};
+use chrono::{DateTime, Utc};
 use sbd_core::store::{Repo, Status};
+use sbd_core::{i18n, t};
 
 /// Situação mostrada para o usuário, na mesma ordem de prioridade da interface.
-/// Devolve (chave estável para `--json`, rótulo).
-pub fn health(r: &Repo) -> (&'static str, &'static str) {
-    if r.status == Status::Syncing {
-        ("syncing", "sincronizando")
+/// Devolve (chave estável para `--json`, rótulo no idioma atual).
+pub fn health(r: &Repo) -> (&'static str, String) {
+    let key = if r.status == Status::Syncing {
+        "syncing"
     } else if r.remote_online == Some(false) {
-        ("offline", "offline")
+        "offline"
     } else if r.status == Status::Error {
-        ("error", "erro")
+        "error"
     } else if r.paused {
-        ("paused", "pausado")
+        "paused"
     } else if r.remote_online == Some(true) {
-        ("online", "online")
+        "online"
     } else {
-        ("pending", "pendente")
-    }
+        "pending"
+    };
+    (key, i18n::tr(&format!("health.{key}"), &[]).to_lowercase())
 }
 
-/// "há 5 min", "em 2 h", "agora".
+/// "há 5 min", "em 2 h", "agora" (no idioma atual).
 pub fn ago(date: Option<DateTime<Utc>>) -> String {
-    let Some(d) = date else { return "nunca".into() };
+    let Some(d) = date else { return t!("time.never") };
     let s = (d - Utc::now()).num_seconds();
     let a = s.unsigned_abs();
     if a < 45 {
-        return if s <= 0 { "agora".into() } else { "em instantes".into() };
+        return if s <= 0 { t!("time.now") } else { t!("time.soon") };
     }
-    let units: [(u64, &str, &str); 5] = [
-        (60, "min", "min"),
-        (3600, "h", "h"),
-        (86_400, "dia", "dias"),
-        (2_592_000, "mês", "meses"),
-        (31_536_000, "ano", "anos"),
-    ];
-    let (size, one, many) = units.iter().rev().find(|u| a >= u.0).copied().unwrap_or(units[0]);
+    let units: [(u64, &str); 5] =
+        [(60, "time.minutes"), (3600, "time.hours"), (86_400, "time.days"), (2_592_000, "time.months"), (31_536_000, "time.years")];
+    let (size, key) = units.iter().rev().find(|u| a >= u.0).copied().unwrap_or(units[0]);
     let n = ((a as f64) / (size as f64)).round().max(1.0) as u64;
-    let unit = if n == 1 { one } else { many };
-    if s < 0 { format!("há {n} {unit}") } else { format!("em {n} {unit}") }
+    let amount = i18n::tr(key, &[("count", &n)]);
+    if s < 0 { t!("time.ago", time = amount) } else { t!("time.in", time = amount) }
 }
 
 pub fn local(date: DateTime<Utc>) -> String {
-    date.with_timezone(&Local).format("%d/%m/%Y %H:%M").to_string()
+    i18n::datetime(date)
 }
 
 pub fn interval(min: u64) -> String {
-    if min.is_multiple_of(1440) {
-        if min == 1440 { "a cada 24 h".into() } else { format!("a cada {} dias", min / 1440) }
-    } else if min.is_multiple_of(60) {
-        format!("a cada {} h", min / 60)
-    } else {
-        format!("a cada {min} min")
-    }
+    i18n::interval(min)
 }
 
 pub fn short_id(id: &str) -> &str {
@@ -72,7 +63,8 @@ pub fn truncate(s: &str, max: usize) -> String {
 }
 
 /// Tabela simples alinhada por colunas.
-pub fn table(headers: &[&str], rows: &[Vec<String>]) -> String {
+pub fn table(headers: &[impl AsRef<str>], rows: &[Vec<String>]) -> String {
+    let headers: Vec<&str> = headers.iter().map(AsRef::as_ref).collect();
     let mut widths: Vec<usize> = headers.iter().map(|h| h.chars().count()).collect();
     for row in rows {
         for (i, cell) in row.iter().enumerate() {
@@ -91,7 +83,7 @@ pub fn table(headers: &[&str], rows: &[Vec<String>]) -> String {
         }
         out.trim_end().to_string()
     };
-    let mut out = line(headers.to_vec());
+    let mut out = line(headers);
     for row in rows {
         out.push('\n');
         out.push_str(&line(row.iter().map(String::as_str).collect()));
@@ -100,11 +92,11 @@ pub fn table(headers: &[&str], rows: &[Vec<String>]) -> String {
 }
 
 /// Pares "rótulo  valor" alinhados.
-pub fn kv(pairs: &[(&str, String)]) -> String {
-    let w = pairs.iter().map(|(k, _)| k.chars().count()).max().unwrap_or(0);
+pub fn kv(pairs: &[(impl AsRef<str>, String)]) -> String {
+    let w = pairs.iter().map(|(k, _)| k.as_ref().chars().count()).max().unwrap_or(0);
     pairs
         .iter()
-        .map(|(k, v)| format!("  {k}{}  {v}", " ".repeat(w - k.chars().count())))
+        .map(|(k, v)| format!("  {}{}  {v}", k.as_ref(), " ".repeat(w - k.as_ref().chars().count())))
         .collect::<Vec<_>>()
         .join("\n")
 }
@@ -113,23 +105,29 @@ pub fn kv(pairs: &[(&str, String)]) -> String {
 mod tests {
     use super::*;
 
+    // Os testes trocam o idioma do processo: rodam juntos num só teste.
     #[test]
-    fn relative_times() {
+    fn relative_times_and_intervals() {
         let now = Utc::now();
+        i18n::apply(Some("ptbr"));
         assert_eq!(ago(None), "nunca");
         assert_eq!(ago(Some(now)), "agora");
         assert_eq!(ago(Some(now - chrono::Duration::minutes(5))), "há 5 min");
         assert_eq!(ago(Some(now - chrono::Duration::hours(3))), "há 3 h");
         assert_eq!(ago(Some(now - chrono::Duration::days(1))), "há 1 dia");
         assert_eq!(ago(Some(now + chrono::Duration::minutes(10) + chrono::Duration::seconds(5))), "em 10 min");
-    }
+        assert_eq!(interval(15), "A cada 15 min");
+        assert_eq!(interval(120), "A cada 2 h");
+        assert_eq!(interval(1440), "A cada 1 dia");
+        assert_eq!(interval(2880), "A cada 2 dias");
 
-    #[test]
-    fn intervals() {
-        assert_eq!(interval(15), "a cada 15 min");
-        assert_eq!(interval(120), "a cada 2 h");
-        assert_eq!(interval(1440), "a cada 24 h");
-        assert_eq!(interval(2880), "a cada 2 dias");
+        i18n::apply(Some("en"));
+        assert_eq!(ago(None), "never");
+        assert_eq!(ago(Some(now - chrono::Duration::days(1))), "1 day ago");
+        assert_eq!(ago(Some(now - chrono::Duration::days(3))), "3 days ago");
+        assert_eq!(ago(Some(now + chrono::Duration::minutes(10) + chrono::Duration::seconds(5))), "in 10 min");
+        assert_eq!(interval(1440), "Every 1 day");
+        assert_eq!(interval(2880), "Every 2 days");
     }
 
     #[test]

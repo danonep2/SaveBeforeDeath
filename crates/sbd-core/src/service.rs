@@ -7,9 +7,11 @@ use chrono::Utc;
 use serde::Deserialize;
 use serde_json::Value;
 
+use crate::t;
+
 use crate::{
     db::{self, Db},
-    git,
+    git, i18n,
     store::{self, Event, EventKind, Repo, Status},
 };
 
@@ -32,7 +34,7 @@ pub fn clean(v: Option<String>) -> Option<String> {
 
 pub fn validate_url(url: &str) -> Result<()> {
     if url.starts_with('-') || url.contains(char::is_whitespace) || url.contains("::") {
-        return Err("URL inválida".into());
+        return Err(t!("error.invalid_url"));
     }
     Ok(())
 }
@@ -40,7 +42,7 @@ pub fn validate_url(url: &str) -> Result<()> {
 pub fn validate_branch(b: Option<&str>) -> Result<()> {
     match b {
         Some(b) if b.starts_with('-') || b.contains(char::is_whitespace) || b.contains("..") => {
-            Err("Branch inválida".into())
+            Err(t!("error.invalid_branch"))
         }
         _ => Ok(()),
     }
@@ -50,7 +52,7 @@ pub fn require_git() -> Result<()> {
     if git::is_available() {
         Ok(())
     } else {
-        Err("Git não encontrado. Instale o Git para usar o SaveBeforeDeath.".into())
+        Err(t!("error.git_missing"))
     }
 }
 
@@ -85,7 +87,7 @@ pub struct CreateRepo {
 pub async fn create_repo(db: &Db, default_repos_dir: PathBuf, input: CreateRepo) -> Result<Repo> {
     let url = input.url.trim().to_string();
     if url.is_empty() {
-        return Err("Informe a URL do repositório".into());
+        return Err(t!("error.url_required"));
     }
     validate_url(&url)?;
     let name = clean(input.name).unwrap_or_else(|| store::name_from_url(&url));
@@ -101,7 +103,7 @@ pub async fn create_repo(db: &Db, default_repos_dir: PathBuf, input: CreateRepo)
                 let repos_dir = db::settings(tx)?.repos_dir.map(PathBuf::from).unwrap_or(default_repos_dir);
                 let repos = db::list_repos(tx)?;
                 if repos.iter().any(|r| r.url == url && r.branch == branch) {
-                    return Err("Esse repositório já está cadastrado".into());
+                    return Err(t!("error.already_registered").into());
                 }
                 let resolve = |p: String| {
                     let p = PathBuf::from(p);
@@ -115,12 +117,12 @@ pub async fn create_repo(db: &Db, default_repos_dir: PathBuf, input: CreateRepo)
                     }
                 };
                 if repos.iter().any(|r| Path::new(&r.path) == path) {
-                    return Err("Já existe um repositório usando essa pasta".into());
+                    return Err(t!("error.folder_in_use").into());
                 }
                 let mut repo = Repo::new(name, url, branch, path.display().to_string(), interval);
                 repo.description = description;
                 db::insert_repo(tx, &repo)?;
-                db::push_event(tx, &Event::new(&repo.id, &repo.name, EventKind::Added, "Repositório adicionado".into(), 0))?;
+                db::push_event(tx, &Event::new(&repo.id, &repo.name, EventKind::Added, String::new(), 0))?;
                 Ok(repo)
             })
         })
@@ -144,7 +146,7 @@ pub async fn update_repo(db: &Db, id: String, input: UpdateRepo) -> Result<Repo>
     let repo = db
         .call(move |c| {
             db::immediate(c, |tx| {
-                let mut repo = db::get_repo(tx, &id)?.ok_or("Repositório não encontrado")?;
+                let mut repo = db::get_repo(tx, &id)?.ok_or_else(|| t!("error.repo_not_found"))?;
                 if let Some(name) = clean(input.name) {
                     repo.name = name;
                 }
@@ -180,10 +182,10 @@ pub async fn delete_repo(db: &Db, id: String, delete_files: bool) -> Result<(Rep
     let removed = db
         .call(move |c| {
             db::immediate(c, |tx| {
-                let removed = db::delete_repo(tx, &id)?.ok_or("Repositório não encontrado")?;
+                let removed = db::delete_repo(tx, &id)?.ok_or_else(|| t!("error.repo_not_found"))?;
                 db::push_event(
                     tx,
-                    &Event::new(&removed.id, &removed.name, EventKind::Removed, "Repositório removido".into(), 0),
+                    &Event::new(&removed.id, &removed.name, EventKind::Removed, String::new(), 0),
                 )?;
                 Ok(removed)
             })
@@ -223,9 +225,9 @@ pub async fn set_repos_dir(db: &Db, dir: &str) -> Result<()> {
     } else {
         let p = PathBuf::from(&dir);
         if !p.is_absolute() {
-            return Err("Use um caminho absoluto".into());
+            return Err(t!("error.absolute_path"));
         }
-        std::fs::create_dir_all(&p).map_err(|e| format!("Não foi possível criar a pasta: {e}"))?;
+        std::fs::create_dir_all(&p).map_err(|e| t!("error.create_folder", error = e))?;
         Value::String(dir)
     };
     Ok(db.call(move |c| db::set_setting(c, "repos_dir", &value)).await?)
@@ -239,6 +241,19 @@ pub async fn set_auto_update(db: &Db, on: bool) -> Result<()> {
     Ok(db.call(move |c| db::set_setting(c, "auto_update", &Value::Bool(on))).await?)
 }
 
+/// Grava o idioma (`None` = o do sistema) e passa a usá-lo neste processo.
+pub async fn set_language(db: &Db, code: Option<&str>) -> Result<()> {
+    let code = match code {
+        Some(c) => i18n::parse_preference(c)?,
+        None => None,
+    };
+    let value = code.map_or(Value::Null, |c| Value::String(c.into()));
+    let pref = code.map(str::to_string);
+    db.call(move |c| db::set_setting(c, "language", &value)).await?;
+    i18n::apply(pref.as_deref());
+    Ok(())
+}
+
 // ───────────────────────── sincronização ─────────────────────────
 
 /// Reserva a sincronização. `None`: não existe ou outro processo já está sincronizando.
@@ -249,7 +264,7 @@ pub async fn claim_sync(db: &Db, id: &str, owner: &str) -> Result<Option<Repo>> 
 
 /// Roda o git num repositório já reservado, renovando a reserva enquanto ele
 /// trabalha, e grava o resultado. Devolve o repositório atualizado e o evento
-/// registrado (ex.: "Clonado (12 commits)"), ou `None` se ele foi removido ou
+/// registrado (o texto vem de [`Event::text`]), ou `None` se ele foi removido ou
 /// a reserva foi perdida no meio do caminho.
 pub async fn run_claimed_sync(db: &Db, repo: Repo, owner: &str) -> Result<Option<(Repo, Option<Event>)>> {
     let result = {
@@ -289,10 +304,9 @@ fn apply_result(r: &mut Repo, result: std::result::Result<git::SyncOutcome, git:
             r.current_branch = out.branch.or(r.current_branch.take());
 
             if out.cloned {
-                Some((EventKind::Clone, format!("Clonado ({} commits)", out.pulled), out.pulled))
+                Some((EventKind::Clone, String::new(), out.pulled))
             } else if out.pulled > 0 {
-                let s = if out.pulled == 1 { "novo commit" } else { "novos commits" };
-                Some((EventKind::Pull, format!("{} {s}", out.pulled), out.pulled))
+                Some((EventKind::Pull, String::new(), out.pulled))
             } else {
                 None
             }
@@ -303,7 +317,7 @@ fn apply_result(r: &mut Repo, result: std::result::Result<git::SyncOutcome, git:
             r.last_error = Some(msg.clone());
             r.mark_offline(now);
             (!was_offline)
-                .then(|| (EventKind::Offline, format!("Remoto indisponível — {}", git::first_line(&msg)), 0))
+                .then(|| (EventKind::Offline, git::first_line(&msg), 0))
         }
         Err(git::SyncError::Failed(msg)) => {
             // O remoto respondeu (fetch ok), mas aplicar os commits falhou.

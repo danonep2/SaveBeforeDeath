@@ -25,6 +25,8 @@ em Rust: sem WebView, em um único processo e com cerca de 60 MB de memória.
 - Ícone na bandeja do sistema: fechar a janela mantém a sincronização rodando
 - Opção de iniciar com o sistema (minimizado na bandeja)
 - Instância única
+- Interface e CLI em português e inglês (Configurações → Idioma, ou `sbdeath lang`); no automático segue o
+  idioma do sistema (veja [Idiomas](#idiomas))
 - Atualização automática: a cada 30 min o app consulta as releases do GitHub e mostra a faixa
   **Atualização disponível** com o botão **Atualizar** (veja [Atualizações](#atualizações))
 - Bloqueio com instruções quando o Git não está instalado
@@ -53,6 +55,7 @@ rodar com o app aberto: a janela se atualiza sozinha em até 2 segundos.
 | `sbdeath config` / `config set <chave> <valor>` / `config reset <chave>` | Chaves: `repos-dir`, `close-to-tray`, `autostart`, `auto-update` |
 | `sbdeath doctor [--download]` | Verifica git, pastas e banco; `--download` abre a página do Git |
 | `sbdeath gui` | Abre o app (ou traz a janela para a frente) |
+| `sbdeath lang` / `sbdeath lang <en\|ptbr\|auto>` | Mostra ou troca o idioma do app e do CLI |
 
 - `<repo>` aceita o nome, parte do nome, o nome da pasta, o id ou o começo do id.
 - `--json` em qualquer comando gera saída para scripts; `--data-dir` troca a pasta de dados.
@@ -162,12 +165,31 @@ o app e o `sbdeath` podem ler e gravar ao mesmo tempo:
 Na primeira abertura, os `repos.json`, `activity.json` e `settings.json` das versões anteriores são importados e
 renomeados para `.json.bak`. Um arquivo que não puder ser lido fica como está.
 
+### Idiomas
+
+Os textos ficam em catálogos JSON, um por idioma, em `crates/sbd-core/locales/` (`ptbr.json`, `en.json`), usados pelo
+app e pelo CLI. No código, `t!("settings.title")` busca a chave no idioma atual; `{nome}` é um placeholder
+(`t!("confirm.body", name = r.name)`) e um objeto `{"one": …, "other": …}` é um plural escolhido pelo argumento `count`.
+O idioma escolhido fica no banco (configuração `language`): trocar pelo app ou por `sbdeath lang` vale para os dois.
+Os nomes dos comandos e opções do CLI não são traduzidos, só as mensagens e a ajuda.
+
+**Para adicionar um idioma:**
+
+1. Copie `crates/sbd-core/locales/ptbr.json` para `<código>.json` (ex.: `es.json`) e traduza os valores, mantendo as
+   chaves e os placeholders.
+2. Acrescente uma entrada em `LANGUAGES` (`crates/sbd-core/src/i18n.rs`): código, língua ISO (para casar com o idioma
+   do sistema), nome no próprio idioma, regra de plural e formato de data.
+3. Rode `cargo test`: os testes acusam chaves faltando, sobrando ou com placeholders diferentes do `ptbr`.
+
+O seletor nas Configurações e o `sbdeath lang` passam a oferecer o novo idioma sozinhos.
+
 ### Variáveis de ambiente (opcionais, úteis para testes)
 
 | Variável         | Padrão no Windows                        | Padrão no Linux                                    |
 | ---------------- | ---------------------------------------- | -------------------------------------------------- |
 | `SBD_DATA_DIR`   | `%APPDATA%\com.savebeforedeath.desktop`  | `~/.local/share/com.savebeforedeath.desktop`       |
 | `SBD_REPOS_DIR`  | `Documentos\SaveBeforeDeath`             | `<pasta Documentos do XDG>/SaveBeforeDeath` (sem ela, `~/SaveBeforeDeath`) |
+| `SBD_LANG`       | o escolhido em Configurações / `sbdeath lang` | idem (força `en` ou `ptbr`, por cima da escolha salva) |
 
 ## CI e releases
 
@@ -227,6 +249,8 @@ crates/sbd-core/   Núcleo sem interface, usado pelo app e pelo CLI
   store.rs         Modelos (repositório, evento, configurações)
   paths.rs         Pastas de dados e de repositórios
   autostart.rs     Iniciar com o sistema (registro no Windows, .desktop no Linux)
+  i18n.rs          Idiomas: catálogos, `t!`, plurais, idioma do sistema
+  locales/         Catálogos de textos (ptbr.json, en.json)
 crates/sbdeath/    CLI `sbdeath`
 .github/scripts/sbdeath.iss  Trecho do instalador que põe o sbdeath no PATH
 App.test.tsx       Teste headless da interface (`nsh test`)

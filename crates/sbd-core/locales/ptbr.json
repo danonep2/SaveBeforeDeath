@@ -1,0 +1,519 @@
+{
+  "common": {
+    "checking": "Verificando…",
+    "default": "padrão",
+    "remote_default": "padrão do remoto",
+    "unknown": "desconhecido",
+    "unknown_error": "erro desconhecido",
+    "yes": "sim",
+    "no": "não"
+  },
+  "lang": {
+    "invalid": "idioma inválido: {value} (use {options})"
+  },
+  "time": {
+    "never": "nunca",
+    "now": "agora",
+    "just_now": "agora mesmo",
+    "soon": "em instantes",
+    "ago": "há {time}",
+    "in": "em {time}",
+    "minutes": "{count} min",
+    "hours": "{count} h",
+    "days_short": "{count} d",
+    "days": { "one": "{count} dia", "other": "{count} dias" },
+    "months": { "one": "{count} mês", "other": "{count} meses" },
+    "years": { "one": "{count} ano", "other": "{count} anos" }
+  },
+  "interval": {
+    "minutes": "A cada {count} min",
+    "hours": "A cada {count} h",
+    "days": { "one": "A cada {count} dia", "other": "A cada {count} dias" }
+  },
+  "health": {
+    "syncing": "Sincronizando",
+    "offline": "Offline",
+    "error": "Erro",
+    "paused": "Pausado",
+    "online": "Online",
+    "pending": "Pendente"
+  },
+  "event": {
+    "added": "Repositório adicionado",
+    "removed": "Repositório removido",
+    "cloned": { "one": "Clonado ({count} commit)", "other": "Clonado ({count} commits)" },
+    "pulled": { "one": "{count} novo commit", "other": "{count} novos commits" },
+    "offline": "Remoto indisponível — {detail}"
+  },
+  "error": {
+    "invalid_url": "URL inválida",
+    "invalid_branch": "Branch inválida",
+    "git_missing": "Git não encontrado. Instale o Git para usar o SaveBeforeDeath.",
+    "url_required": "Informe a URL do repositório",
+    "already_registered": "Esse repositório já está cadastrado",
+    "folder_in_use": "Já existe um repositório usando essa pasta",
+    "repo_not_found": "Repositório não encontrado",
+    "absolute_path": "Use um caminho absoluto",
+    "create_folder": "Não foi possível criar a pasta: {error}"
+  },
+  "db": {
+    "error": "erro no banco de dados: {error}",
+    "task_failed": "tarefa do banco falhou: {error}",
+    "newer_schema": "O banco de dados foi criado por uma versão mais nova do SaveBeforeDeath (esquema v{version}).",
+    "create_dir": "não foi possível criar {path}: {error}",
+    "rename_failed": "não foi possível renomear {path}: {error}",
+    "import_failed": "não foi possível importar {path}: {error}"
+  },
+  "git": {
+    "not_found": "git não encontrado",
+    "timeout": "git excedeu o tempo limite ({seconds} s)",
+    "spawn_failed": "falha ao executar git: {error}",
+    "exit_status": "git saiu com {status}",
+    "folder_not_repo": "A pasta {path} já existe e não é um repositório git",
+    "branch_gone": "A branch remota {branch} não existe mais"
+  },
+  "provider": {
+    "local": "Repositório local",
+    "git": "Servidor Git"
+  },
+  "remote": {
+    "hint_auth": "Requer autenticação (repositório privado ou inexistente). Configure as credenciais no Git — ex.: faça um git clone uma vez pelo terminal.",
+    "hint_ssh": "Sem acesso via SSH. Verifique se sua chave SSH está configurada para esse host, ou use a URL HTTPS.",
+    "hint_not_found": "Repositório não encontrado.",
+    "hint_network": "Não foi possível conectar ao servidor (sem internet ou host inválido).",
+    "private": "Privado",
+    "public": "Público",
+    "archived": "Arquivado",
+    "forks": { "one": "{count} fork", "other": "{count} forks" },
+    "updated": "Atualizado {time}",
+    "default_branch": "padrão: {branch}",
+    "empty": "repositório vazio"
+  },
+  "autostart": {
+    "failed": "Não foi possível alterar a inicialização automática: {error}",
+    "no_home": "Pasta pessoal ($HOME) não encontrada",
+    "comment": "Sincronização automática de repositórios Git"
+  },
+  "app": {
+    "data_open_failed": "Não foi possível abrir os dados: {error}",
+    "unknown_folder": "Pasta desconhecida",
+    "folder_missing": "A pasta ainda não existe"
+  },
+  "action": {
+    "add": "Adicionar",
+    "cancel": "Cancelar",
+    "open": "Abrir",
+    "remove": "Remover",
+    "sync_all": "Sincronizar tudo"
+  },
+  "nav": {
+    "repos": "Repositórios",
+    "activity": "Atividade",
+    "offline": "Offline",
+    "settings": "Configurações"
+  },
+  "sidebar": {
+    "local": "Local",
+    "next_sync": "Próxima sincronização",
+    "syncing": "Sincronizando {count}…",
+    "watching": { "one": "Monitorando {count} repositório", "other": "Monitorando {count} repositórios" }
+  },
+  "topbar": {
+    "all_repos": "Todos os repositórios",
+    "add": "+ Adicionar"
+  },
+  "tray": {
+    "open": "Abrir SaveBeforeDeath",
+    "sync_all": "Sincronizar tudo agora",
+    "quit": "Sair",
+    "repos": { "one": "{count} repositório", "other": "{count} repositórios" },
+    "offline": "{count} offline",
+    "errors": "{count} com erro"
+  },
+  "update": {
+    "available": "Atualização disponível",
+    "whats_new": "Ver novidades",
+    "update": "Atualizar",
+    "update_to": "Atualizar para v{version}",
+    "downloading": "Baixando…",
+    "installing": "Instalando…",
+    "err_no_release": "Nenhuma release publicada",
+    "err_rate_limit": "Limite de consultas ao GitHub atingido; tente mais tarde",
+    "err_query": "Não foi possível consultar o GitHub: {error}",
+    "err_response": "Resposta inesperada do GitHub: {error}",
+    "err_no_installer": "A release não tem instalador",
+    "err_sums_download": "Falha ao baixar SHA256SUMS.txt: {error}",
+    "err_not_in_sums": "{file} não está no SHA256SUMS.txt",
+    "err_no_sums": "A release não tem SHA256SUMS.txt; atualize pela página da release",
+    "err_download": "Falha ao baixar o instalador: {error}",
+    "err_checksum": "O instalador baixado não confere com o SHA256SUMS.txt; atualização cancelada",
+    "err_save": "Não foi possível salvar o instalador: {error}",
+    "err_launch": "Não foi possível iniciar o instalador: {error}",
+    "err_windows_only": "A instalação automática só existe no Windows"
+  },
+  "toast": {
+    "saved": "Configuração salva",
+    "no_active_repos": "Nenhum repositório ativo",
+    "syncing_repos": { "one": "Sincronizando {count} repositório…", "other": "Sincronizando {count} repositórios…" },
+    "git_found": "Git encontrado. Tudo pronto!",
+    "update_available": "Atualização disponível: v{version}",
+    "up_to_date": "Você já está na versão mais recente (v{version})",
+    "download_at": "Baixe a nova versão em {url}",
+    "resumed": "Sincronização retomada",
+    "paused": "Sincronização pausada",
+    "path_copied": "Caminho copiado",
+    "repo_updated": "Repositório atualizado",
+    "repo_added": "Repositório adicionado — clonando…",
+    "repo_removed": "Repositório removido",
+    "repo_removed_files": "Repositório removido e cópia local apagada",
+    "browser_failed": "Não foi possível abrir o navegador"
+  },
+  "repos": {
+    "overview": "Visão geral",
+    "alerts": "Alertas",
+    "recent_activity": "Atividade recente",
+    "recent_activity_empty": "Clones e novos commits aparecem aqui.",
+    "no_match": "Nenhum repositório corresponde à busca.",
+    "add_card": "+ Adicionar repositório",
+    "search": "Buscar repositórios...",
+    "grid": "Grade",
+    "list": "Lista"
+  },
+  "filter": {
+    "all": "Todos",
+    "online": "Online",
+    "offline": "Offline",
+    "error": "Com erro",
+    "paused": "Pausados"
+  },
+  "overview": {
+    "last_24h": "Últimas 24 horas",
+    "checked": "Verificados",
+    "pulled": "Commits puxados"
+  },
+  "alerts": {
+    "empty_no_repos": "Você será alertado quando um repositório ficar offline ou falhar.",
+    "all_good": "Tudo certo — todos os remotos responderam ao último fetch."
+  },
+  "card": {
+    "offline_since": "Offline {time}",
+    "cloning": "Clonando repositório…",
+    "waiting_first_sync": "Aguardando primeira sincronização",
+    "synced": "sincronizado {time}",
+    "never_synced": "nunca sincronizado",
+    "last_contact": "último contato {time}",
+    "never_responded": "remoto nunca respondeu",
+    "last_commit": "Último commit {time}"
+  },
+  "activity": {
+    "subtitle": "Clones, novos commits puxados, erros e repositórios que ficaram offline.",
+    "empty": "Nenhuma atividade ainda."
+  },
+  "offline": {
+    "subtitle": "Repositórios cujo remoto não respondeu ao último git fetch. A cópia local continua preservada.",
+    "empty": "✓ Nenhum repositório offline."
+  },
+  "settings": {
+    "subtitle": "Tudo roda localmente nesta máquina. Nenhum dado sai do seu computador além do próprio git fetch.",
+    "language": "Idioma",
+    "language_desc": "Idioma do app e do CLI sbdeath. No automático, segue o idioma do sistema.",
+    "language_auto": "Automático ({language})",
+    "repos_dir": "Pasta dos repositórios",
+    "repos_dir_desc": "Novos repositórios são clonados aqui. Os já cadastrados continuam onde estão.",
+    "repos_dir_dialog": "Pasta onde novos repositórios serão clonados",
+    "use_default": "Usar padrão",
+    "change": "Alterar…",
+    "autostart_windows": "Iniciar com o Windows",
+    "autostart_linux": "Iniciar com o sistema",
+    "autostart_windows_desc": "Abre minimizado na bandeja ao entrar no Windows, para os repositórios continuarem sincronizados.",
+    "autostart_linux_desc": "Abre minimizado na bandeja ao entrar na sua sessão, para os repositórios continuarem sincronizados.",
+    "tray": "Continuar na bandeja ao fechar",
+    "tray_desc": "Fechar a janela mantém a sincronização rodando. Para encerrar, use “Sair” no ícone da bandeja.",
+    "tray_desc_linux": "Se o ícone não aparecer (comum no GNOME sem a extensão AppIndicator), abra o SaveBeforeDeath de novo pelo menu de aplicativos para trazer a janela de volta.",
+    "auto_update": "Verificar atualizações automaticamente",
+    "auto_update_desc": "A cada 30 minutos o app consulta as releases do GitHub e avisa quando houver uma versão nova.",
+    "data": "Dados do aplicativo",
+    "how": "Como funciona",
+    "how_desc": "A cada 10 s o agendador verifica quais repositórios venceram o intervalo e executa git fetch. Se o fetch falhar, o repositório é marcado como offline e a cópia local é preservada. Se funcionar, aplica os commits com git merge --ff-only.",
+    "version": "Versão",
+    "checking_git": "verificando git…",
+    "check_updates": "Verificar atualizações"
+  },
+  "drawer": {
+    "sync_now": "Sincronizar agora",
+    "pause": "Pausar",
+    "resume": "Retomar",
+    "open_folder": "Abrir pasta",
+    "edit": "Editar",
+    "section_status": "STATUS",
+    "section_repo": "REPOSITÓRIO",
+    "section_activity": "ATIVIDADE",
+    "health": "Situação",
+    "remote": "Remoto",
+    "remote_ok": "Respondendo ao fetch",
+    "remote_down": "Inacessível {time}",
+    "remote_unknown": "Ainda não verificado",
+    "last_contact": "Último contato",
+    "last_sync": "Última sincronização",
+    "next": "Próxima",
+    "description": "Descrição",
+    "origin": "Origin",
+    "branch": "Branch",
+    "local_folder": "Pasta local",
+    "copy": "Copiar",
+    "last_commit": "Último commit",
+    "author": "Autor",
+    "hash": "Hash",
+    "added": "Adicionado",
+    "no_activity": "Nenhuma atividade."
+  },
+  "form": {
+    "add_title": "Adicionar repositório",
+    "edit_title": "Editar repositório",
+    "add_desc": "Informe a origin do Git. O repositório será clonado e atualizado periodicamente.",
+    "edit_desc": "Altere a origin, branch ou o intervalo de sincronização.",
+    "url": "URL da origin",
+    "url_placeholder": "https://github.com/usuario/projeto.git",
+    "name": "Nome",
+    "name_placeholder": "Gerado a partir da URL",
+    "path_placeholder": "Pasta padrão",
+    "clone_target": "Será clonado em: {path}",
+    "choose": "Escolher…",
+    "folder_dialog": "Pasta local do repositório",
+    "interval": "Intervalo",
+    "remote_default": "Padrão do remoto",
+    "save": "Salvar",
+    "saving": "Salvando…",
+    "inspecting": "Consultando origin…",
+    "reachable": { "one": "Origin acessível · {count} branch", "other": "Origin acessível · {count} branches" },
+    "unreachable": "Não foi possível acessar a origin. {error}\nInforme a branch manualmente, se quiser. O repositório aparecerá como offline até a origin responder.",
+    "already_registered": "Essa origin já está cadastrada como {name}."
+  },
+  "confirm": {
+    "title": "Remover repositório",
+    "body": "O repositório {name} deixará de ser sincronizado.",
+    "delete_files": "Apagar também a cópia local ({path}). Isso não pode ser desfeito."
+  },
+  "gate": {
+    "title": "Git não encontrado",
+    "body": "O SaveBeforeDeath usa o Git instalado no seu computador para clonar e atualizar os repositórios. Não encontramos o Git neste sistema, então o app fica bloqueado até ele ser instalado.",
+    "step1_windows": "Baixe e instale o Git pelo site oficial: git-scm.com/downloads",
+    "step1_linux": "Instale o Git pelo gerenciador de pacotes da sua distribuição: sudo apt install git (Ubuntu/Debian), sudo dnf install git (Fedora) ou sudo pacman -S git (Arch).",
+    "step2_windows": "Conclua a instalação mantendo as opções padrão.",
+    "step2_linux": "Aguarde a instalação terminar.",
+    "step3": "Volte aqui e clique em Verificar novamente.",
+    "still_missing": "O Git ainda não foi encontrado. Se acabou de instalar, aguarde a instalação terminar ou reinicie o SaveBeforeDeath.",
+    "retry": "Verificar novamente",
+    "download": "Baixar o Git",
+    "instructions": "Ver instruções"
+  },
+  "cli": {
+    "about": "SaveBeforeDeath pelo terminal: mantém cópias locais de repositórios Git sempre atualizadas.",
+    "after_help": "Os repositórios podem ser indicados pelo nome, pelo id ou pelo começo do id.\nCódigos de saída: 0 ok · 1 erro · 2 uso incorreto · 3 git não encontrado · 4 sincronização com falha",
+    "arg": {
+      "json": "Saída em JSON (para scripts)",
+      "data_dir": "Pasta de dados (padrão: SBD_DATA_DIR ou a pasta de dados do sistema)"
+    },
+    "value": { "data_dir": "PASTA" },
+    "help": "Mostra a ajuda",
+    "version": "Mostra a versão",
+    "heading": {
+      "usage": "Uso:",
+      "commands": "Comandos",
+      "options": "Opções",
+      "arguments": "Argumentos"
+    },
+    "error_prefix": "erro: {message}",
+    "opening": "Abrindo {target}",
+    "list": {
+      "about": "Lista os repositórios",
+      "arg": {
+        "status": "Mostra só os repositórios nessa situação",
+        "search": "Filtra por nome, URL, branch ou mensagem do último commit"
+      },
+      "empty": "Nenhum repositório cadastrado. Use `sbdeath add <url>`.",
+      "empty_filter": "Nenhum repositório com esse filtro.",
+      "col": {
+        "name": "NOME",
+        "health": "SITUAÇÃO",
+        "last_commit": "ÚLTIMO COMMIT",
+        "synced": "SINCRONIZADO"
+      }
+    },
+    "offline": { "about": "Lista os repositórios cujo remoto está inacessível" },
+    "show": {
+      "about": "Mostra os detalhes de um repositório",
+      "arg": { "repo": "Nome, id ou começo do id do repositório" },
+      "branch_configured": "{branch} (configurada: {configured})",
+      "folder": "Pasta",
+      "next": "Próxima (pelo app)",
+      "next_check": "na próxima verificação do app"
+    },
+    "inspect": {
+      "about": "Consulta uma origin antes de cadastrar (plataforma, branches, descrição…)",
+      "arg": { "url": "URL HTTPS, SSH ou caminho local" },
+      "details": "Detalhes",
+      "updated": "Atualizado",
+      "page": "Página",
+      "access": "Acesso",
+      "on_remote": "{count} no remoto"
+    },
+    "add": {
+      "about": "Cadastra um repositório e faz o primeiro clone",
+      "arg": {
+        "url": "URL HTTPS, SSH ou caminho local",
+        "name": "Nome (padrão: o da origin)",
+        "description": "Descrição (padrão: a da plataforma, se houver)",
+        "branch": "Branch a acompanhar (padrão: a branch padrão do remoto)",
+        "path": "Pasta do clone (relativa à pasta dos repositórios ou absoluta)",
+        "interval": "Intervalo entre sincronizações: 15, 30m, 2h, 1d (padrão: 15 min)",
+        "no_sync": "Só cadastra; o clone fica para o app ou para `sbdeath sync`"
+      },
+      "inspecting": "Consultando {url}…",
+      "unreachable": "Aviso: o remoto não respondeu ({error}). O repositório será cadastrado mesmo assim.",
+      "done": "Cadastrado: {name} → {path}",
+      "no_sync": "O clone será feito pelo app ou com `sbdeath sync {id}`."
+    },
+    "edit": {
+      "about": "Altera um repositório",
+      "arg": {
+        "repo": "Nome, id ou começo do id do repositório",
+        "name": "Novo nome",
+        "description": "Texto vazio remove a descrição (use --description=)",
+        "url": "Nova URL da origin",
+        "branch": "Texto vazio volta para a branch padrão do remoto (use --branch=)",
+        "interval": "Intervalo entre sincronizações: 15, 30m, 2h, 1d"
+      }
+    },
+    "pause": {
+      "about": "Pausa a sincronização automática de um repositório",
+      "arg": { "repo": "Nome, id ou começo do id do repositório" }
+    },
+    "resume": {
+      "about": "Retoma a sincronização automática de um repositório",
+      "arg": { "repo": "Nome, id ou começo do id do repositório" }
+    },
+    "sync": {
+      "about": "Sincroniza agora (fetch + merge fast-forward)",
+      "arg": {
+        "repos": "Repositórios a sincronizar",
+        "all": "Todos os repositórios que não estão pausados"
+      },
+      "need_repos": "informe os repositórios ou use --all",
+      "nothing": "Nada para sincronizar.",
+      "cloning": "clonando…",
+      "syncing": "sincronizando…",
+      "up_to_date": "já estava atualizado",
+      "busy": "já está sendo sincronizado por outro processo (o app?)",
+      "gone": "foi removido durante a sincronização"
+    },
+    "remove": {
+      "about": "Remove um repositório do SaveBeforeDeath",
+      "arg": {
+        "repo": "Nome, id ou começo do id do repositório",
+        "delete_files": "Também apaga a pasta do clone",
+        "yes": "Não pede confirmação"
+      },
+      "need_yes": "confirme com --yes para remover sem perguntar",
+      "ask_delete": "Remover \"{name}\" e APAGAR a pasta {path}? [s/N]",
+      "ask_keep": "Remover \"{name}\" do SaveBeforeDeath? A pasta {path} será mantida. [s/N]",
+      "cancelled": "Cancelado.",
+      "done": "Removido: {name}",
+      "folder_deleted": "Pasta apagada: {path}",
+      "folder_kept": "A pasta não foi apagada (não existe ou não é um repositório git): {path}"
+    },
+    "open": {
+      "about": "Abre a pasta de um repositório no gerenciador de arquivos",
+      "arg": {
+        "repo": "Nome, id ou começo do id do repositório",
+        "repos": "Abre a pasta onde os repositórios são clonados",
+        "data": "Abre a pasta de dados do SaveBeforeDeath"
+      }
+    },
+    "path": {
+      "about": "Mostra o caminho da pasta de um repositório",
+      "arg": { "repo": "Nome, id ou começo do id do repositório" }
+    },
+    "activity": {
+      "about": "Mostra o histórico de atividade",
+      "arg": {
+        "repo": "Só deste repositório",
+        "kind": "Só deste tipo de evento",
+        "limit": "Quantidade de eventos"
+      },
+      "col": {
+        "when": "QUANDO",
+        "kind": "TIPO",
+        "repo": "REPOSITÓRIO",
+        "message": "MENSAGEM"
+      }
+    },
+    "config": {
+      "about": "Mostra ou altera as configurações",
+      "set": {
+        "about": "Altera uma configuração",
+        "arg": { "key": "Configuração a alterar", "value": "Novo valor (on/off nas opções de ligar e desligar)" }
+      },
+      "reset": {
+        "about": "Volta uma configuração para o padrão",
+        "arg": { "key": "Configuração a voltar para o padrão" }
+      },
+      "use_reset": "para voltar ao padrão use `sbdeath config reset repos-dir`",
+      "data_dir": "Pasta de dados",
+      "db": "Banco de dados"
+    },
+    "config_key": {
+      "repos_dir": "Pasta onde novos repositórios são clonados (caminho absoluto)",
+      "close_to_tray": "Fechar a janela mantém o app na bandeja (on/off)",
+      "autostart": "Abrir o app ao iniciar o sistema (on/off)",
+      "auto_update": "Procurar versões novas do app a cada 30 min (on/off)"
+    },
+    "doctor": {
+      "about": "Verifica o git e as pastas do SaveBeforeDeath",
+      "arg": { "download": "Abre a página de download do Git" },
+      "no_git": "não encontrado — baixe em {url} (ou `sbdeath doctor --download`)",
+      "repos": { "one": "{count} repositório", "other": "{count} repositórios" },
+      "created_on_clone": "será criada no primeiro clone",
+      "app": "App desktop",
+      "app_missing": "app SaveBeforeDeath não encontrado ao lado do sbdeath"
+    },
+    "gui": { "about": "Abre o app desktop" },
+    "lang": {
+      "about": "Mostra ou troca o idioma do app e do CLI (en, ptbr ou auto)",
+      "arg": { "language": "Idioma: en, ptbr ou auto (segue o sistema). Sem valor, mostra o atual" },
+      "current": "Idioma: {language}",
+      "available": "Disponíveis:",
+      "auto_desc": "segue o idioma do sistema (agora: {language})",
+      "auto_label": "automático — {language}",
+      "hint": "Para trocar: sbdeath lang <idioma>",
+      "changed": "Idioma: {language}"
+    },
+    "done": {
+      "updated": "Atualizado",
+      "paused": "Pausado",
+      "resumed": "Retomado"
+    },
+    "installer": {
+      "added": "adicionado",
+      "already": "já continha",
+      "removed": "removido",
+      "absent": "não continha"
+    },
+    "err": {
+      "interval_format": "use minutos (15), 30m, 2h ou 1d",
+      "interval_range": "o intervalo vai de 1 minuto a 7 dias",
+      "invalid_bool": "valor inválido: {value} (use on ou off)",
+      "ambiguous": "\"{query}\" combina com mais de um repositório; use o id:",
+      "not_found": "repositório não encontrado: {query} (veja `sbdeath list`)",
+      "no_git": "Git não encontrado. Instale o Git ({url}) ou rode `sbdeath doctor --download`.",
+      "nothing_to_edit": "nada para alterar (veja `sbdeath edit --help`)",
+      "folder_missing": "A pasta ainda não existe: {path}",
+      "exe_dir": "pasta do executável desconhecida",
+      "open_failed": "não foi possível abrir {target}: {error}",
+      "autostart_no_app": "app SaveBeforeDeath não encontrado ao lado do sbdeath; abra o app e altere por lá",
+      "path_read": "não foi possível ler o PATH: {error}",
+      "path_write": "não foi possível gravar o PATH: {error}",
+      "windows_only": "só é usado pelo instalador do Windows"
+    }
+  }
+}

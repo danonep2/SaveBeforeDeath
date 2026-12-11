@@ -14,6 +14,7 @@ use crate::sync::{self, RepoInput};
 use crate::ui::{self, Kind, button, health, kv, label, panel, small, tag, text_field};
 use crate::views::{open_repo_folder, sync_now};
 use crate::{FormMode, Ui, command};
+use sbd_core::t;
 
 /// Fundo escurecido que fecha a camada ao ser clicado.
 fn scrim(on_press: impl Fn() + 'static) -> impl IntoElement {
@@ -53,7 +54,7 @@ fn drawer_body(ui: Ui, id: String) -> impl IntoElement {
     let id2 = id.clone();
     let r = move || ui.repo(&id2).unwrap_or_else(|| Repo::new(String::new(), String::new(), None, String::new(), 15));
     let r = std::rc::Rc::new(r);
-    let section = |title: &'static str| {
+    let section = |title: String| {
         view()
             .px_5()
             .py_4()
@@ -113,46 +114,46 @@ fn drawer_body(ui: Ui, id: String) -> impl IntoElement {
                 .py_4()
                 .border_b_1()
                 .border_color(move || theme().border)
-                .child(button("Sincronizar agora", Kind::Primary, move || sync_now(ui, idc.clone())))
-                .child(button(rv!(|r: &Repo| if r.paused { "Retomar" } else { "Pausar" }), Kind::Default, move || {
+                .child(button(t!("drawer.sync_now"), Kind::Primary, move || sync_now(ui, idc.clone())))
+                .child(button(rv!(|r: &Repo| if r.paused { t!("drawer.resume") } else { t!("drawer.pause") }), Kind::Default, move || {
                     let paused = ui.repo(&idp).is_some_and(|r| r.paused);
                     command(ui, sync::set_paused(sync::shared(), idp.clone(), !paused), None, move |_| {
-                        ui.toast(if paused { "Sincronização retomada" } else { "Sincronização pausada" }, false)
+                        ui.toast(if paused { t!("toast.resumed") } else { t!("toast.paused") }, false)
                     });
                 }))
-                .child(button("Abrir pasta", Kind::Default, {
+                .child(button(t!("drawer.open_folder"), Kind::Default, {
                     let r = r.clone();
                     move || open_repo_folder(ui, r().path)
                 }))
-                .child(button("Editar", Kind::Default, move || ui.form.set(Some(FormMode::Edit(ide.clone())))))
-                .child(button("Remover", Kind::Default, move || ui.confirm.set(Some(idd.clone())))),
+                .child(button(t!("drawer.edit"), Kind::Default, move || ui.form.set(Some(FormMode::Edit(ide.clone())))))
+                .child(button(t!("action.remove"), Kind::Default, move || ui.confirm.set(Some(idd.clone())))),
         )
         .child(
-            section("STATUS")
-                .child(kv("Situação", {
+            section(t!("drawer.section_status"))
+                .child(kv(t!("drawer.health"), {
                     let r = r.clone();
                     view().flex_row().child(ui::pill(
                         { let r = r.clone(); move || ui::health_label(health(&r())) },
                         move || ui::health_color(health(&r())),
                     ))
                 }))
-                .child(kv("Remoto", label(rv!(|r: &Repo| match r.remote_online {
-                    Some(true) => "Respondendo ao fetch".to_string(),
-                    Some(false) => format!("Inacessível {}", ui::time_ago(r.offline_since, ui.now.get_untracked())),
-                    None => "Ainda não verificado".into(),
+                .child(kv(t!("drawer.remote"), label(rv!(|r: &Repo| match r.remote_online {
+                    Some(true) => t!("drawer.remote_ok"),
+                    Some(false) => t!("drawer.remote_down", time = ui::time_ago(r.offline_since, ui.now.get_untracked())),
+                    None => t!("drawer.remote_unknown"),
                 }))))
-                .child(kv("Último contato", label(rv!(|r: &Repo| ui::fmt_date(r.last_seen_online)))))
-                .child(kv("Última sincronização", label(rv!(|r: &Repo| ui::fmt_date(r.last_sync)))))
-                .child(kv("Próxima", label(rv!(|r: &Repo| {
+                .child(kv(t!("drawer.last_contact"), label(rv!(|r: &Repo| ui::fmt_date(r.last_seen_online)))))
+                .child(kv(t!("drawer.last_sync"), label(rv!(|r: &Repo| ui::fmt_date(r.last_sync)))))
+                .child(kv(t!("drawer.next"), label(rv!(|r: &Repo| {
                     let now = ui.now.get_untracked();
                     let when = match ui::next_run(r) {
-                        None => "Pausado".to_string(),
-                        Some(t) if t <= now => "agora".into(),
+                        None => t!("health.paused"),
+                        Some(t) if t <= now => t!("time.now"),
                         Some(t) => ui::time_ago(Some(t), now),
                     };
                     format!("{when} · {}", ui::fmt_interval(r.interval_minutes))
                 }))))
-                .child(kv("Commits puxados", label(rv!(|r: &Repo| r.total_pulled.to_string()))))
+                .child(kv(t!("overview.pulled"), label(rv!(|r: &Repo| r.total_pulled.to_string()))))
                 .child(when(rv!(|r: &Repo| r.last_error.is_some()), {
                     let r = r.clone();
                     move || {
@@ -167,26 +168,26 @@ fn drawer_body(ui: Ui, id: String) -> impl IntoElement {
                 })),
         )
         .child(
-            section("REPOSITÓRIO")
+            section(t!("drawer.section_repo"))
                 .child(when(rv!(|r: &Repo| r.description.is_some()), {
                     let r = r.clone();
                     move || {
                         let r = r.clone();
-                        kv("Descrição", label(move || r().description.unwrap_or_default()))
+                        kv(t!("drawer.description"), label(move || r().description.unwrap_or_default()))
                     }
                 }))
-                .child(kv("Origin", label(rv!(|r: &Repo| r.url.clone())).font_family("Consolas")))
-                .child(kv("Branch", label(rv!(|r: &Repo| r.current_branch.clone().or(r.branch.clone()).unwrap_or_else(|| "padrão do remoto".into())))))
+                .child(kv(t!("drawer.origin"), label(rv!(|r: &Repo| r.url.clone())).font_family("Consolas")))
+                .child(kv(t!("drawer.branch"), label(rv!(|r: &Repo| r.current_branch.clone().or(r.branch.clone()).unwrap_or_else(|| t!("common.remote_default"))))))
                 .child(kv(
-                    "Pasta local",
+                    t!("drawer.local_folder"),
                     view()
                         .gap_1()
                         .child(label(rv!(|r: &Repo| r.path.clone())).font_family("Consolas"))
-                        .child(view().flex_row().child(button("Copiar", Kind::Default, move || {
+                        .child(view().flex_row().child(button(t!("drawer.copy"), Kind::Default, move || {
                             if let Some(r) = ui.repo(&id_path) {
                                 crate::spawn_root(async move {
                                     let _ = set_clipboard(r.path).await;
-                                    ui.toast("Caminho copiado", false);
+                                    ui.toast(t!("toast.path_copied"), false);
                                 });
                             }
                         }))),
@@ -196,24 +197,24 @@ fn drawer_body(ui: Ui, id: String) -> impl IntoElement {
                     move || {
                         let (r1, r2, r3) = (r.clone(), r.clone(), r.clone());
                         view()
-                            .child(kv("Último commit", label(move || r1().last_commit.map(|c| c.message).unwrap_or_default())))
-                            .child(kv("Autor", label(move || {
+                            .child(kv(t!("drawer.last_commit"), label(move || r1().last_commit.map(|c| c.message).unwrap_or_default())))
+                            .child(kv(t!("drawer.author"), label(move || {
                                 let now = ui.now.get();
                                 r2().last_commit
                                     .map(|c| format!("{} · {}", c.author, ui::time_ago(ui::parse_date(&c.date), now)))
                                     .unwrap_or_default()
                             })))
-                            .child(kv("Hash", label(move || r3().last_commit.map(|c| c.short_hash).unwrap_or_default()).font_family("Consolas")))
+                            .child(kv(t!("drawer.hash"), label(move || r3().last_commit.map(|c| c.short_hash).unwrap_or_default()).font_family("Consolas")))
                     }
                 }))
-                .child(kv("Adicionado", label(rv!(|r: &Repo| ui::fmt_date(Some(r.created_at)))))),
+                .child(kv(t!("drawer.added"), label(rv!(|r: &Repo| ui::fmt_date(Some(r.created_at)))))),
         )
         .child(
             view()
                 .py_4()
-                .child(text("ATIVIDADE").text_size(px(12.0)).font_weight(FontWeight::SEMIBOLD).text_color(ui::muted()).px_5().mb_2())
+                .child(text(t!("drawer.section_activity")).text_size(px(12.0)).font_weight(FontWeight::SEMIBOLD).text_color(ui::muted()).px_5().mb_2())
                 .child(
-                    when({ let e = events.clone(); move || e().is_empty() }, || ui::empty("Nenhuma atividade."))
+                    when({ let e = events.clone(); move || e().is_empty() }, || ui::empty(t!("drawer.no_activity")))
                         .otherwise(move || each(events.clone(), |e| e.id.clone(), move |e, _| ui::feed_item(ui, e))),
                 ),
         )
@@ -310,7 +311,7 @@ fn form_dialog(ui: Ui, mode: FormMode, editing: Option<Repo>) -> impl IntoElemen
     let pick_folder = move || {
         spawn(async move {
             let mut d = OpenDialog::folders();
-            d.title = Some("Pasta local do repositório".into());
+            d.title = Some(t!("form.folder_dialog"));
             match pick_paths(d).await {
                 Ok(Some(p)) => {
                     if let Some(p) = p.into_iter().next() {
@@ -346,7 +347,7 @@ fn form_dialog(ui: Ui, mode: FormMode, editing: Option<Repo>) -> impl IntoElemen
             busy.set(false);
             match res {
                 Ok(Ok(())) => {
-                    ui.toast(if is_edit { "Repositório atualizado" } else { "Repositório adicionado — clonando…" }, false);
+                    ui.toast(if is_edit { t!("toast.repo_updated") } else { t!("toast.repo_added") }, false);
                     ui.form.set(None); // por último: descarta esta região
                 }
                 Ok(Err(e)) => error.set(Some(e)),
@@ -357,7 +358,7 @@ fn form_dialog(ui: Ui, mode: FormMode, editing: Option<Repo>) -> impl IntoElemen
 
     // `flex_1` só na linha Nome/Pasta: numa coluna ele zera a altura-base e o
     // conteúdo (ex.: muitas branches) transborda por cima do campo seguinte.
-    let field = |title: &'static str, content: AnyElement| view().gap(px(6.0)).child(small(title)).child(content);
+    let field = |title: String, content: AnyElement| view().gap(px(6.0)).child(small(title)).child(content);
     // Mesma regra de `service::create_repo` (`parent_dir`), sem o sufixo de desempate (`-2`…).
     let target = move || {
         let root = path.with(|p| p.trim().to_string());
@@ -390,15 +391,11 @@ fn form_dialog(ui: Ui, mode: FormMode, editing: Option<Repo>) -> impl IntoElemen
                         .child(
                             view()
                                 .gap_1()
-                                .child(text(if is_edit { "Editar repositório" } else { "Adicionar repositório" }).text_size(px(18.0)).font_weight(FontWeight::SEMIBOLD))
-                                .child(small(if is_edit {
-                                    "Altere a origin, branch ou o intervalo de sincronização."
-                                } else {
-                                    "Informe a origin do Git. O repositório será clonado e atualizado periodicamente."
-                                })),
+                                .child(text(if is_edit { t!("form.edit_title") } else { t!("form.add_title") }).text_size(px(18.0)).font_weight(FontWeight::SEMIBOLD))
+                                .child(small(if is_edit { t!("form.edit_desc") } else { t!("form.add_desc") })),
                         )
                         .child(field(
-                            "URL da origin",
+                            t!("form.url"),
                             nsh_core::element::input()
                                 .px_3()
                                 .py_2()
@@ -407,7 +404,7 @@ fn form_dialog(ui: Ui, mode: FormMode, editing: Option<Repo>) -> impl IntoElemen
                                 .border_color(move || theme().input)
                                 .bg(move || theme().background)
                                 .value(move || url.get())
-                                .placeholder("https://github.com/usuario/projeto.git")
+                                .placeholder(t!("form.url_placeholder"))
                                 .on_change(move |v: &str| {
                                     url.set(v.to_owned());
                                     inspect(v.to_owned(), Duration::from_millis(600), false);
@@ -420,7 +417,7 @@ fn form_dialog(ui: Ui, mode: FormMode, editing: Option<Repo>) -> impl IntoElemen
                                 .flex_row()
                                 .gap_3()
                                 .child(field(
-                                    "Nome",
+                                    t!("form.name"),
                                     nsh_core::element::input()
                                         .px_3()
                                         .py_2()
@@ -429,7 +426,7 @@ fn form_dialog(ui: Ui, mode: FormMode, editing: Option<Repo>) -> impl IntoElemen
                                         .border_color(move || theme().input)
                                         .bg(move || theme().background)
                                         .value(move || name.get())
-                                        .placeholder("Gerado a partir da URL")
+                                        .placeholder(t!("form.name_placeholder"))
                                         .on_change(move |v: &str| {
                                             name_touched.set(true);
                                             name.set(v.to_owned());
@@ -437,21 +434,21 @@ fn form_dialog(ui: Ui, mode: FormMode, editing: Option<Repo>) -> impl IntoElemen
                                         .into_element(),
                                 ).flex_1())
                                 .child(field(
-                                    "Pasta local",
+                                    t!("drawer.local_folder"),
                                     view()
                                         .flex_row()
                                         .gap_2()
                                         .opacity(if is_edit { 0.6 } else { 1.0 })
-                                        .child(view().flex_1().child(text_field(path, "Pasta padrão")))
-                                        .child(when(!is_edit, move || button("Escolher…", Kind::Default, pick_folder)))
+                                        .child(view().flex_1().child(text_field(path, t!("form.path_placeholder"))))
+                                        .child(when(!is_edit, move || button(t!("form.choose"), Kind::Default, pick_folder)))
                                         .into_element(),
                                 ).flex_1()),
                         )
-                        .child(when(!is_edit, move || small(move || format!("Será clonado em: {}", target()))))
+                        .child(when(!is_edit, move || small(move || t!("form.clone_target", path = target()))))
                         // Linha própria: com muitas branches os chips precisam da largura toda.
-                        .child(field("Branch", branch_picker(lookup, branch).into_element()))
+                        .child(field(t!("drawer.branch"), branch_picker(lookup, branch).into_element()))
                         .child(field(
-                            "Intervalo",
+                            t!("form.interval"),
                             view()
                                 .flex_row()
                                 .flex_wrap()
@@ -485,9 +482,9 @@ fn form_dialog(ui: Ui, mode: FormMode, editing: Option<Repo>) -> impl IntoElemen
                         .border_t_1()
                         .border_color(move || theme().border)
                         .bg(move || theme().card)
-                        .child(button("Cancelar", Kind::Default, move || ui.form.set(None)))
+                        .child(button(t!("action.cancel"), Kind::Default, move || ui.form.set(None)))
                         .child(button(
-                            move || if busy.get() { "Salvando…" } else if is_edit { "Salvar" } else { "Adicionar" },
+                            move || if busy.get() { t!("form.saving") } else if is_edit { t!("form.save") } else { t!("action.add") },
                             Kind::Primary,
                             submit,
                         )),
@@ -503,7 +500,7 @@ fn branch_picker(lookup: Signal<Lookup>, branch: Signal<String>) -> impl IntoEle
             _ => None,
         });
         match branches {
-            None => text_field(branch, "Padrão do remoto").into_element(),
+            None => text_field(branch, t!("form.remote_default")).into_element(),
             // Altura limitada com rolagem própria: o modal não cresce com muitas
             // branches e todas continuam selecionáveis.
             Some((list, default)) => scroll().max_h(px(150.0)).child(view()
@@ -522,7 +519,7 @@ fn branch_picker(lookup: Signal<Lookup>, branch: Signal<String>) -> impl IntoEle
                         .border_color(move || theme().border)
                         .bg(move || if branch.get().is_empty() { theme().accent } else { rgba(0x00000000).into() })
                         .on_press(move || branch.set(String::new()))
-                        .child(text("Padrão do remoto").text_size(px(12.0))),
+                        .child(text(t!("form.remote_default")).text_size(px(12.0))),
                 )
                 .children(list.into_iter().map(|b| {
                     let b2 = b.clone();
@@ -537,7 +534,7 @@ fn branch_picker(lookup: Signal<Lookup>, branch: Signal<String>) -> impl IntoEle
                         .border_color(move || theme().border)
                         .bg(move || if branch.get() == b2 { theme().accent } else { rgba(0x00000000).into() })
                         .on_press(move || branch.set(b3.clone()))
-                        .child(text(if is_default { format!("{b} (padrão)") } else { b }).text_size(px(12.0)))
+                        .child(text(if is_default { format!("{b} ({})", t!("common.default")) } else { b }).text_size(px(12.0)))
                 }))
                 ).into_element(),
         }
@@ -549,7 +546,7 @@ fn remote_box(lookup: Signal<Lookup>, is_edit: bool) -> impl IntoElement {
         let l = lookup.get();
         let body: AnyElement = match l {
             Lookup::Idle => return None,
-            Lookup::Loading => small("Consultando origin…").into_element(),
+            Lookup::Loading => small(t!("form.inspecting")).into_element(),
             Lookup::Failed(e) => text(e).text_size(px(12.0)).text_color(rgb(ui::RED)).into_element(),
             Lookup::Done(info, registered) => {
                 let title = info.full_name.clone().or(info.host.clone()).unwrap_or(info.name.clone());
@@ -559,12 +556,12 @@ fn remote_box(lookup: Signal<Lookup>, is_edit: bool) -> impl IntoElement {
                 };
                 let mut tags: Vec<String> = Vec::new();
                 match info.private {
-                    Some(true) => tags.push("🔒 Privado".into()),
-                    Some(false) => tags.push("Público".into()),
+                    Some(true) => tags.push(format!("🔒 {}", t!("remote.private"))),
+                    Some(false) => tags.push(t!("remote.public")),
                     None => {}
                 }
                 if info.archived == Some(true) {
-                    tags.push("Arquivado".into());
+                    tags.push(t!("remote.archived"));
                 }
                 if let Some(l) = &info.language {
                     tags.push(l.clone());
@@ -573,26 +570,24 @@ fn remote_box(lookup: Signal<Lookup>, is_edit: bool) -> impl IntoElement {
                     tags.push(format!("★ {s}"));
                 }
                 if let Some(f) = info.forks {
-                    tags.push(format!("{f} forks"));
+                    tags.push(t!("remote.forks", count = f));
                 }
                 if let Some(u) = info.updated_at.as_deref().and_then(ui::parse_date) {
-                    tags.push(format!("Atualizado {}", ui::time_ago(Some(u), chrono::Utc::now())));
+                    tags.push(t!("remote.updated", time = ui::time_ago(Some(u), chrono::Utc::now())));
                 }
                 let foot = if info.reachable {
                     let n = info.branches.len();
-                    let mut s = format!("✓ Origin acessível · {n} {}", if n == 1 { "branch" } else { "branches" });
+                    let mut s = format!("✓ {}", t!("form.reachable", count = n));
                     if let Some(d) = &info.default_branch {
-                        s.push_str(&format!(" · padrão: {d}"));
+                        s.push_str(&format!(" · {}", t!("remote.default_branch", branch = d)));
                     }
                     if n == 0 {
-                        s.push_str(" · repositório vazio");
+                        s.push_str(&format!(" · {}", t!("remote.empty")));
                     }
                     text(s).text_size(px(12.0)).text_color(rgb(ui::GREEN)).into_element()
                 } else {
-                    let err = info.error.clone().unwrap_or_else(|| "erro desconhecido".into());
-                    text(format!(
-                        "Não foi possível acessar a origin. {err}\nInforme a branch manualmente, se quiser. O repositório aparecerá como offline até a origin responder."
-                    ))
+                    let err = info.error.clone().unwrap_or_else(|| t!("common.unknown_error"));
+                    text(t!("form.unreachable", error = err))
                     .text_size(px(12.0))
                     .text_color(rgb(ui::AMBER))
                     .into_element()
@@ -618,7 +613,7 @@ fn remote_box(lookup: Signal<Lookup>, is_edit: bool) -> impl IntoElement {
                     .child(view().flex_row().flex_wrap().gap(px(6.0)).children(tags.into_iter().map(tag)))
                     .child(foot)
                     .child(registered.filter(|_| !is_edit).map(|n| {
-                        text(format!("Essa origin já está cadastrada como {n}.")).text_size(px(12.0)).text_color(rgb(ui::AMBER))
+                        text(t!("form.already_registered", name = n)).text_size(px(12.0)).text_color(rgb(ui::AMBER))
                     }))
                     .into_element()
             }
@@ -641,7 +636,7 @@ pub fn confirm(ui: Ui) -> impl IntoElement {
             ui.drawer.set(None);
             command(ui, sync::delete_repo(sync::shared(), id, files), None, move |deleted| {
                 ui.toast(
-                    if deleted { "Repositório removido e cópia local apagada" } else { "Repositório removido" },
+                    if deleted { t!("toast.repo_removed_files") } else { t!("toast.repo_removed") },
                     false,
                 )
             });
@@ -662,8 +657,8 @@ pub fn confirm(ui: Ui) -> impl IntoElement {
                             view()
                                 .p_6()
                                 .gap_3()
-                                .child(text("Remover repositório").text_size(px(18.0)).font_weight(FontWeight::SEMIBOLD))
-                                .child(label(format!("O repositório {} deixará de ser sincronizado.", repo.name)).text_color(ui::muted()))
+                                .child(text(t!("confirm.title")).text_size(px(18.0)).font_weight(FontWeight::SEMIBOLD))
+                                .child(label(t!("confirm.body", name = repo.name)).text_color(ui::muted()))
                                 .child(
                                     view()
                                         .flex_row()
@@ -683,10 +678,7 @@ pub fn confirm(ui: Ui) -> impl IntoElement {
                                                 .bg(move || if delete_files.get() { rgb(ui::RED) } else { rgba(0x00000000) })
                                                 .child(when(move || delete_files.get(), || text("✓").text_size(px(11.0)).text_color(rgb(0xffffff)))),
                                         )
-                                        .child(label(format!(
-                                            "Apagar também a cópia local ({}). Isso não pode ser desfeito.",
-                                            repo.path
-                                        )).flex_1()),
+                                        .child(label(t!("confirm.delete_files", path = repo.path)).flex_1()),
                                 ),
                         )
                         .child(
@@ -699,8 +691,8 @@ pub fn confirm(ui: Ui) -> impl IntoElement {
                                 .border_t_1()
                                 .border_color(move || theme().border)
                                 .bg(move || theme().card)
-                                .child(button("Cancelar", Kind::Default, move || ui.confirm.set(None)))
-                                .child(button("Remover", Kind::Danger, do_delete)),
+                                .child(button(t!("action.cancel"), Kind::Default, move || ui.confirm.set(None)))
+                                .child(button(t!("action.remove"), Kind::Danger, do_delete)),
                         ),
                 ),
         )
@@ -718,10 +710,10 @@ pub fn git_gate(ui: Ui) -> impl IntoElement {
         GitState::Found => false,
         GitState::Missing => true,
         // Verificando: mantém a tela só se ela já estava aberta (git ausente antes).
-        GitState::Checking => ui.info.with(|i| i.git_version == "git não encontrado"),
+        GitState::Checking => ui.info.with(|i| i.git_missing),
     };
     when(blocked, move || {
-        let step = |n: &'static str, t: &'static str| {
+        let step = |n: &'static str, t: String| {
             view()
                 .flex_row()
                 .gap_2()
@@ -754,36 +746,20 @@ pub fn git_gate(ui: Ui) -> impl IntoElement {
                                     .justify_center()
                                     .child(text("!").text_size(px(18.0)).font_weight(FontWeight::BOLD).text_color(rgb(ui::AMBER))),
                             )
-                            .child(text("Git não encontrado").text_size(px(18.0)).font_weight(FontWeight::SEMIBOLD))
+                            .child(text(t!("gate.title")).text_size(px(18.0)).font_weight(FontWeight::SEMIBOLD))
                             .child(
-                                label(
-                                    "O SaveBeforeDeath usa o Git instalado no seu computador para clonar e atualizar os \
-                                     repositórios. Não encontramos o Git neste sistema, então o app fica bloqueado até ele \
-                                     ser instalado.",
-                                )
+                                label(t!("gate.body"))
                                 .text_color(ui::muted()),
                             )
                             .child(
                                 view()
                                     .gap_1()
-                                    .child(step("1.", if cfg!(windows) {
-                                        "Baixe e instale o Git pelo site oficial: git-scm.com/downloads"
-                                    } else {
-                                        "Instale o Git pelo gerenciador de pacotes da sua distribuição: sudo apt install git \
-                                         (Ubuntu/Debian), sudo dnf install git (Fedora) ou sudo pacman -S git (Arch)."
-                                    }))
-                                    .child(step("2.", if cfg!(windows) {
-                                        "Conclua a instalação mantendo as opções padrão."
-                                    } else {
-                                        "Aguarde a instalação terminar."
-                                    }))
-                                    .child(step("3.", "Volte aqui e clique em Verificar novamente.")),
+                                    .child(step("1.", if cfg!(windows) { t!("gate.step1_windows") } else { t!("gate.step1_linux") }))
+                                    .child(step("2.", if cfg!(windows) { t!("gate.step2_windows") } else { t!("gate.step2_linux") }))
+                                    .child(step("3.", t!("gate.step3"))),
                             )
                             .child(when(move || ui.git_retry_failed.get(), || {
-                                text(
-                                    "O Git ainda não foi encontrado. Se acabou de instalar, aguarde a instalação terminar \
-                                     ou reinicie o SaveBeforeDeath.",
-                                )
+                                text(t!("gate.still_missing"))
                                 .text_size(px(13.0))
                                 .text_color(rgb(ui::RED))
                             })),
@@ -799,14 +775,14 @@ pub fn git_gate(ui: Ui) -> impl IntoElement {
                             .border_color(move || theme().border)
                             .bg(move || theme().card)
                             .child(button(
-                                move || if ui.git.get() == GitState::Checking { "Verificando…" } else { "Verificar novamente" },
+                                move || if ui.git.get() == GitState::Checking { t!("common.checking") } else { t!("gate.retry") },
                                 Kind::Default,
                                 move || ui.check_git(true),
                             ))
-                            .child(button(if cfg!(windows) { "Baixar o Git" } else { "Ver instruções" }, Kind::Primary, move || {
+                            .child(button(if cfg!(windows) { t!("gate.download") } else { t!("gate.instructions") }, Kind::Primary, move || {
                                 crate::spawn_root(async move {
                                     if !open_url(sync::GIT_DOWNLOAD_URL).await {
-                                        ui.toast("Não foi possível abrir o navegador", true);
+                                        ui.toast(t!("toast.browser_failed"), true);
                                     }
                                 });
                             })),

@@ -1,6 +1,6 @@
 //! Telas: estrutura (sidebar + conteúdo), repositórios, atividade, offline e configurações.
 
-use nsh_base::theme;
+use nsh_base::{SelectItem, SelectValue, select, theme};
 use nsh_core::element::FontWeight;
 use nsh_core::file_dialog::OpenDialog;
 use nsh_core::element::{open_path, pick_paths};
@@ -9,6 +9,7 @@ use nsh_core::prelude::*;
 use crate::store::{EventKind, Repo};
 use crate::ui::{self, Health, Kind, button, health, label, panel, small, tag};
 use crate::{Filter, FormMode, Page, Ui, command, run_bg, sync, update};
+use sbd_core::{i18n, t};
 
 /// Janela inteira: sidebar, conteúdo e as camadas (detalhes, formulário, confirmação, toast).
 pub fn shell(ui: Ui) -> impl IntoElement {
@@ -75,13 +76,13 @@ pub fn sync_now(ui: Ui, id: String) {
 pub fn sync_all(ui: Ui) {
     let n = ui.repos.with(|rs| rs.iter().filter(|r| !r.paused).count());
     run_bg(sync::sync_all(sync::shared()));
-    ui.toast(if n == 0 { "Nenhum repositório ativo".to_string() } else { format!("Sincronizando {n} repositório(s)…") }, false);
+    ui.toast(if n == 0 { t!("toast.no_active_repos") } else { t!("toast.syncing_repos", count = n) }, false);
 }
 
 // ───────────────────────── Sidebar e topo ─────────────────────────
 
 fn sidebar(ui: Ui) -> impl IntoElement {
-    let nav = move |page: Page, title: &'static str| {
+    let nav = move |page: Page, title: String| {
         let count = move || {
             if page == Page::Offline {
                 ui.repos.with(|rs| rs.iter().filter(|r| r.remote_online == Some(false)).count())
@@ -132,19 +133,19 @@ fn sidebar(ui: Ui) -> impl IntoElement {
                 .pb_3()
                 .child(view().size(px(18.0)).rounded_full().bg(rgb(0x6366f1)))
                 .child(text("SaveBeforeDeath").text_size(px(14.0)).font_weight(FontWeight::SEMIBOLD))
-                .child(tag("Local")),
+                .child(tag(t!("sidebar.local"))),
         )
-        .child(nav(Page::Repos, "Repositórios"))
-        .child(nav(Page::Activity, "Atividade"))
-        .child(nav(Page::Offline, "Offline"))
+        .child(nav(Page::Repos, t!("nav.repos")))
+        .child(nav(Page::Activity, t!("nav.activity")))
+        .child(nav(Page::Offline, t!("nav.offline")))
         .child(view().h(px(1.0)).my_2().bg(move || theme().border))
-        .child(nav(Page::Settings, "Configurações"))
+        .child(nav(Page::Settings, t!("nav.settings")))
         .child(view().flex_1())
         .child(
             panel()
                 .p_3()
                 .gap_2()
-                .child(small("Próxima sincronização"))
+                .child(small(t!("sidebar.next_sync")))
                 .child(label(move || {
                     let now = ui.now.get();
                     ui.repos.with(|rs| {
@@ -152,12 +153,12 @@ fn sidebar(ui: Ui) -> impl IntoElement {
                             .filter_map(|r| ui::next_run(r).map(|t| (t, r.name.clone())))
                             .min_by_key(|(t, _)| *t)
                             .map(|(t, name)| {
-                                if t <= now { format!("{name} · agora") } else { format!("{name} · {}", ui::time_ago(Some(t), now)) }
+                                if t <= now { format!("{name} · {}", t!("time.now")) } else { format!("{name} · {}", ui::time_ago(Some(t), now)) }
                             })
                             .unwrap_or_else(|| "—".into())
                     })
                 }))
-                .child(button("Sincronizar tudo", Kind::Default, move || sync_all(ui))),
+                .child(button(t!("action.sync_all"), Kind::Default, move || sync_all(ui))),
         )
         .child(
             view()
@@ -173,7 +174,7 @@ fn sidebar(ui: Ui) -> impl IntoElement {
                 .child(small(move || {
                     ui.repos.with(|rs| {
                         let n = rs.iter().filter(|r| health(r) == Health::Syncing).count();
-                        if n > 0 { format!("Sincronizando {n}…") } else { format!("Monitorando {} repositório(s)", rs.len()) }
+                        if n > 0 { t!("sidebar.syncing", count = n) } else { t!("sidebar.watching", count = rs.len()) }
                     })
                 })),
         )
@@ -189,14 +190,14 @@ fn topbar(ui: Ui) -> impl IntoElement {
         .border_b_1()
         .border_color(move || theme().border)
         .child(text(move || match ui.view.get() {
-            Page::Repos => "Todos os repositórios",
-            Page::Activity => "Atividade",
-            Page::Offline => "Offline",
-            Page::Settings => "Configurações",
+            Page::Repos => t!("topbar.all_repos"),
+            Page::Activity => t!("nav.activity"),
+            Page::Offline => t!("nav.offline"),
+            Page::Settings => t!("nav.settings"),
         })
         .text_size(px(14.0))
         .font_weight(FontWeight::MEDIUM))
-        .child(button("+ Adicionar", Kind::Default, move || ui.form.set(Some(FormMode::Add))))
+        .child(button(t!("topbar.add"), Kind::Default, move || ui.form.set(Some(FormMode::Add))))
 }
 
 /// Faixa "Atualização disponível" com o botão "Atualizar" (some quando não há versão nova).
@@ -220,11 +221,11 @@ fn update_banner(ui: Ui) -> impl IntoElement {
                     .flex_row()
                     .items_center()
                     .gap_2()
-                    .child(label("Atualização disponível").font_weight(FontWeight::SEMIBOLD))
+                    .child(label(t!("update.available")).font_weight(FontWeight::SEMIBOLD))
                     .child(small(move || format!("v{} → v{}", update::CURRENT, version()))),
             )
             .child(when(move || !busy(), move || {
-                button("Ver novidades", Kind::Default, move || {
+                button(t!("update.whats_new"), Kind::Default, move || {
                     if let Some(u) = ui.update.get_untracked() {
                         crate::spawn_root(async move {
                             let _ = open_url(u.page).await;
@@ -235,9 +236,9 @@ fn update_banner(ui: Ui) -> impl IntoElement {
             .child(
                 button(
                     move || match ui.update_phase.get() {
-                        update::Phase::Idle => "Atualizar",
-                        update::Phase::Downloading => "Baixando…",
-                        update::Phase::Installing => "Instalando…",
+                        update::Phase::Idle => t!("update.update"),
+                        update::Phase::Downloading => t!("update.downloading"),
+                        update::Phase::Installing => t!("update.installing"),
                     },
                     Kind::Primary,
                     move || ui.apply_update(),
@@ -263,7 +264,7 @@ fn matches(r: &Repo, query: &str, filter: Filter) -> bool {
     }
 }
 
-fn section_title(t: &'static str) -> impl IntoElement {
+fn section_title(t: String) -> impl IntoElement {
     text(t).text_size(px(14.0)).font_weight(FontWeight::SEMIBOLD).mb_2()
 }
 
@@ -288,16 +289,16 @@ fn repos_page(ui: Ui) -> impl IntoElement {
                         .w(px(320.0))
                         .flex_shrink_0()
                         .gap_2()
-                        .child(section_title("Visão geral"))
+                        .child(section_title(t!("repos.overview")))
                         .child(overview(ui))
                         .child(view().h(px(8.0)))
-                        .child(section_title("Alertas"))
+                        .child(section_title(t!("repos.alerts")))
                         .child(alerts(ui))
                         .child(view().h(px(8.0)))
-                        .child(section_title("Atividade recente"))
+                        .child(section_title(t!("repos.recent_activity")))
                         .child(
                             panel().child(
-                                when(move || ui.activity.with(|a| a.is_empty()), || ui::empty("Clones e novos commits aparecem aqui."))
+                                when(move || ui.activity.with(|a| a.is_empty()), || ui::empty(t!("repos.recent_activity_empty")))
                                     .otherwise(move || {
                                         each(
                                             move || ui.activity.with(|a| a.iter().take(6).cloned().collect::<Vec<_>>()),
@@ -312,7 +313,7 @@ fn repos_page(ui: Ui) -> impl IntoElement {
                     view()
                         .flex_1()
                         .gap_2()
-                        .child(section_title("Repositórios"))
+                        .child(section_title(t!("nav.repos")))
                         .child(
                             view()
                                 .flex_row()
@@ -320,7 +321,7 @@ fn repos_page(ui: Ui) -> impl IntoElement {
                                 .gap_4()
                                 .child(each(filtered, |r| r.id.clone(), move |r, _| card(ui, r)))
                                 .child(when(move || filtered().is_empty() && !ui.repos.with(|r| r.is_empty()), || {
-                                    panel().p_6().w_full().child(small("Nenhum repositório corresponde à busca."))
+                                    panel().p_6().w_full().child(small(t!("repos.no_match")))
                                 }))
                                 .child(when(move || ui.query.get().trim().is_empty() && ui.filter.get() == Filter::All, move || {
                                     view()
@@ -335,7 +336,7 @@ fn repos_page(ui: Ui) -> impl IntoElement {
                                         .cursor_pointer()
                                         .hover(|s| s.opacity(0.8))
                                         .on_press(move || ui.form.set(Some(FormMode::Add)))
-                                        .child(label("+ Adicionar repositório").text_color(ui::muted()))
+                                        .child(label(t!("repos.add_card")).text_color(ui::muted()))
                                 })),
                         ),
                 ),
@@ -343,7 +344,7 @@ fn repos_page(ui: Ui) -> impl IntoElement {
 }
 
 fn toolbar(ui: Ui) -> impl IntoElement {
-    let chip = move |f: Filter, t: &'static str| {
+    let chip = move |f: Filter, t: String| {
         view()
             .px_3()
             .py(px(5.0))
@@ -355,7 +356,7 @@ fn toolbar(ui: Ui) -> impl IntoElement {
             .on_press(move || ui.filter.set(f))
             .child(text(t).text_size(px(12.0)))
     };
-    let layout = move |list: bool, t: &'static str| {
+    let layout = move |list: bool, t: String| {
         view()
             .px_3()
             .py(px(5.0))
@@ -368,12 +369,12 @@ fn toolbar(ui: Ui) -> impl IntoElement {
         .flex_row()
         .items_center()
         .gap_2()
-        .child(view().flex_1().child(ui::text_field(ui.query, "Buscar repositórios...")))
-        .child(chip(Filter::All, "Todos"))
-        .child(chip(Filter::Online, "Online"))
-        .child(chip(Filter::Offline, "Offline"))
-        .child(chip(Filter::Error, "Com erro"))
-        .child(chip(Filter::Paused, "Pausados"))
+        .child(view().flex_1().child(ui::text_field(ui.query, t!("repos.search"))))
+        .child(chip(Filter::All, t!("filter.all")))
+        .child(chip(Filter::Online, t!("filter.online")))
+        .child(chip(Filter::Offline, t!("filter.offline")))
+        .child(chip(Filter::Error, t!("filter.error")))
+        .child(chip(Filter::Paused, t!("filter.paused")))
         .child(
             view()
                 .flex_row()
@@ -381,14 +382,14 @@ fn toolbar(ui: Ui) -> impl IntoElement {
                 .border_1()
                 .border_color(move || theme().border)
                 .overflow_hidden()
-                .child(layout(false, "Grade"))
-                .child(layout(true, "Lista")),
+                .child(layout(false, t!("repos.grid")))
+                .child(layout(true, t!("repos.list"))),
         )
-        .child(button("Sincronizar tudo", Kind::Primary, move || sync_all(ui)))
+        .child(button(t!("action.sync_all"), Kind::Primary, move || sync_all(ui)))
 }
 
 fn overview(ui: Ui) -> impl IntoElement {
-    let stat = move |t: &'static str, color: u32, value: Box<dyn Fn() -> (usize, Option<usize>)>| {
+    let stat = move |t: String, color: u32, value: Box<dyn Fn() -> (usize, Option<usize>)>| {
         let value = std::rc::Rc::new(value);
         let v2 = value.clone();
         view()
@@ -437,17 +438,17 @@ fn overview(ui: Ui) -> impl IntoElement {
                 .py(px(10.0))
                 .border_b_1()
                 .border_color(move || theme().border)
-                .child(small("Últimas 24 horas"))
-                .child(button("Adicionar", Kind::Primary, move || ui.form.set(Some(FormMode::Add)))),
+                .child(small(t!("overview.last_24h")))
+                .child(button(t!("action.add"), Kind::Primary, move || ui.form.set(Some(FormMode::Add)))),
         )
-        .child(stat("Online", ui::GREEN, Box::new(move || ui.repos.with(|r| (r.iter().filter(|r| r.remote_online == Some(true)).count(), Some(r.len()))))))
-        .child(stat("Offline", ui::AMBER, Box::new(move || ui.repos.with(|r| (r.iter().filter(|r| r.remote_online == Some(false)).count(), Some(r.len()))))))
-        .child(stat("Com erro", ui::RED, Box::new(move || ui.repos.with(|r| (r.iter().filter(|r| health(r) == Health::Error).count(), Some(r.len()))))))
-        .child(stat("Verificados", ui::BLUE, Box::new(move || {
+        .child(stat(t!("health.online"), ui::GREEN, Box::new(move || ui.repos.with(|r| (r.iter().filter(|r| r.remote_online == Some(true)).count(), Some(r.len()))))))
+        .child(stat(t!("health.offline"), ui::AMBER, Box::new(move || ui.repos.with(|r| (r.iter().filter(|r| r.remote_online == Some(false)).count(), Some(r.len()))))))
+        .child(stat(t!("filter.error"), ui::RED, Box::new(move || ui.repos.with(|r| (r.iter().filter(|r| health(r) == Health::Error).count(), Some(r.len()))))))
+        .child(stat(t!("overview.checked"), ui::BLUE, Box::new(move || {
             let s = since();
             ui.repos.with(|r| (r.iter().filter(|r| r.last_attempt.is_some_and(|t| t >= s)).count(), Some(r.len())))
         })))
-        .child(stat("Commits puxados", ui::BLUE, Box::new(move || {
+        .child(stat(t!("overview.pulled"), ui::BLUE, Box::new(move || {
             let s = since();
             let n = ui.activity.with(|a| {
                 a.iter()
@@ -468,9 +469,9 @@ fn alerts(ui: Ui) -> impl IntoElement {
     panel().child(
         when(move || problems().is_empty(), move || {
             ui::empty(if ui.repos.with(|r| r.is_empty()) {
-                "Você será alertado quando um repositório ficar offline ou falhar."
+                t!("alerts.empty_no_repos")
             } else {
-                "Tudo certo — todos os remotos responderam ao último fetch."
+                t!("alerts.all_good")
             })
         })
         .otherwise(move || {
@@ -496,7 +497,7 @@ fn alerts(ui: Ui) -> impl IntoElement {
                                 let n = ui.now.get();
                                 r.with(|r| {
                                     if r.remote_online == Some(false) {
-                                        format!("Offline {}", ui::time_ago(r.offline_since, n))
+                                        t!("card.offline_since", time = ui::time_ago(r.offline_since, n))
                                     } else {
                                         ui::first_line(r.last_error.as_deref().unwrap_or(""))
                                     }
@@ -560,8 +561,8 @@ pub fn card(ui: Ui, r: ReadSignal<Repo>) -> impl IntoElement {
             label(move || {
                 r.with(|r| match &r.last_commit {
                     Some(c) => c.message.clone(),
-                    None if r.status == crate::store::Status::Syncing => "Clonando repositório…".into(),
-                    None => "Aguardando primeira sincronização".into(),
+                    None if r.status == crate::store::Status::Syncing => t!("card.cloning"),
+                    None => t!("card.waiting_first_sync"),
                 })
             })
             .number_of_lines(1),
@@ -578,8 +579,8 @@ pub fn card(ui: Ui, r: ReadSignal<Repo>) -> impl IntoElement {
                         let branch = r.current_branch.clone().or(r.branch.clone()).unwrap_or_else(|| "—".into());
                         let hash = r.last_commit.as_ref().map(|c| format!(" · {}", c.short_hash)).unwrap_or_default();
                         let sync = match r.last_sync {
-                            Some(t) => format!("sincronizado {}", ui::time_ago(Some(t), n)),
-                            None => "nunca sincronizado".into(),
+                            Some(t) => t!("card.synced", time = ui::time_ago(Some(t), n)),
+                            None => t!("card.never_synced"),
                         };
                         format!("{branch}{hash} · {sync}")
                     })
@@ -591,10 +592,10 @@ pub fn card(ui: Ui, r: ReadSignal<Repo>) -> impl IntoElement {
                 r.with(|r| {
                     if r.remote_online == Some(false) {
                         let seen = match r.last_seen_online {
-                            Some(t) => format!("último contato {}", ui::time_ago(Some(t), n)),
-                            None => "remoto nunca respondeu".into(),
+                            Some(t) => t!("card.last_contact", time = ui::time_ago(Some(t), n)),
+                            None => t!("card.never_responded"),
                         };
-                        format!("Offline {} · {seen}", ui::time_ago(r.offline_since, n))
+                        format!("{} · {seen}", t!("card.offline_since", time = ui::time_ago(r.offline_since, n)))
                     } else {
                         ui::first_line(r.last_error.as_deref().unwrap_or(""))
                     }
@@ -611,13 +612,13 @@ pub fn card(ui: Ui, r: ReadSignal<Repo>) -> impl IntoElement {
                 .gap(px(6.0))
                 .pt_1()
                 .child(ui::pill(move || ui::health_label(h()), move || ui::health_color(h())))
-                .child(when(move || r.with(|r| r.paused) && h() != Health::Paused, || tag("Pausado")))
+                .child(when(move || r.with(|r| r.paused) && h() != Health::Paused, || tag(t!("health.paused"))))
                 .child(when(move || r.with(|r| r.last_commit.is_some()), move || {
                     tag(move || {
                         let n = ui.now.get();
                         r.with(|r| {
                             let d = r.last_commit.as_ref().and_then(|c| ui::parse_date(&c.date));
-                            format!("Último commit {}", ui::time_ago(d, n))
+                            t!("card.last_commit", time = ui::time_ago(d, n))
                         })
                     })
                 }))
@@ -627,7 +628,7 @@ pub fn card(ui: Ui, r: ReadSignal<Repo>) -> impl IntoElement {
 
 // ───────────────────────── Atividade e Offline ─────────────────────────
 
-fn page_header(title: &'static str, sub: &'static str) -> impl IntoElement {
+fn page_header(title: String, sub: String) -> impl IntoElement {
     view()
         .gap_1()
         .mb_4()
@@ -639,9 +640,9 @@ fn activity_page(ui: Ui) -> impl IntoElement {
     view()
         .p_6()
         .max_w(px(900.0))
-        .child(page_header("Atividade", "Clones, novos commits puxados, erros e repositórios que ficaram offline."))
+        .child(page_header(t!("nav.activity"), t!("activity.subtitle")))
         .child(panel().child(
-            when(move || ui.activity.with(|a| a.is_empty()), || ui::empty("Nenhuma atividade ainda."))
+            when(move || ui.activity.with(|a| a.is_empty()), || ui::empty(t!("activity.empty")))
                 .otherwise(move || each(move || ui.activity.get(), |e| e.id.clone(), move |e, _| ui::feed_item(ui, e))),
         ))
 }
@@ -650,23 +651,20 @@ fn offline_page(ui: Ui) -> impl IntoElement {
     let list = move || ui.repos.with(|rs| rs.iter().filter(|r| r.remote_online == Some(false)).cloned().collect::<Vec<_>>());
     view()
         .p_6()
-        .child(page_header(
-            "Offline",
-            "Repositórios cujo remoto não respondeu ao último git fetch. A cópia local continua preservada.",
-        ))
+        .child(page_header(t!("nav.offline"), t!("offline.subtitle")))
         .child(
             view()
                 .flex_row()
                 .flex_wrap()
                 .gap_4()
                 .child(each(list, |r| r.id.clone(), move |r, _| card(ui, r)))
-                .child(when(move || list().is_empty(), || panel().w_full().child(ui::empty("✓ Nenhum repositório offline.")))),
+                .child(when(move || list().is_empty(), || panel().w_full().child(ui::empty(t!("offline.empty"))))),
         )
 }
 
 // ───────────────────────── Configurações ─────────────────────────
 
-fn setting(title: &'static str, desc: impl IntoElement, action: impl IntoElement) -> impl IntoElement {
+fn setting(title: String, desc: impl IntoElement, action: impl IntoElement) -> impl IntoElement {
     view()
         .flex_row()
         .items_center()
@@ -684,12 +682,12 @@ fn settings_page(ui: Ui) -> impl IntoElement {
     let pick_dir = move || {
         crate::spawn_root(async move {
             let mut dialog = OpenDialog::folders();
-            dialog.title = Some("Pasta onde novos repositórios serão clonados".into());
+            dialog.title = Some(t!("settings.repos_dir_dialog"));
             match pick_paths(dialog).await {
                 Ok(Some(paths)) => {
                     if let Some(p) = paths.into_iter().next() {
                         let dir = p.display().to_string();
-                        command(ui, sync::set_repos_dir(sync::shared(), dir), Some("Configuração salva"), |_| {});
+                        command(ui, sync::set_repos_dir(sync::shared(), dir), Some(t!("toast.saved")), |_| {});
                     }
                 }
                 Ok(None) => {}
@@ -704,7 +702,7 @@ fn settings_page(ui: Ui) -> impl IntoElement {
                 Ok(Ok(())) => {
                     let actual = blocking(sync::autostart_enabled).await.unwrap_or(on);
                     info.update(|i| i.autostart = actual);
-                    ui.toast("Configuração salva", false);
+                    ui.toast(t!("toast.saved"), false);
                 }
                 Ok(Err(e)) => ui.toast(e, true),
                 Err(e) => ui.toast(e.to_string(), true),
@@ -715,111 +713,149 @@ fn settings_page(ui: Ui) -> impl IntoElement {
     view()
         .p_6()
         .max_w(px(900.0))
-        .child(page_header(
-            "Configurações",
-            "Tudo roda localmente nesta máquina. Nenhum dado sai do seu computador além do próprio git fetch.",
-        ))
+        .child(page_header(t!("nav.settings"), t!("settings.subtitle")))
         .child(
             panel()
+                .child(language_setting(ui))
                 .child(setting(
-                    "Pasta dos repositórios",
+                    t!("settings.repos_dir"),
                     view()
                         .gap_1()
                         .child(small(move || info.with(|i| {
                             let custom = i.repos_dir != i.default_repos_dir;
-                            format!("{}{}", i.repos_dir, if custom { "" } else { " (padrão)" })
+                            if custom { i.repos_dir.clone() } else { format!("{} ({})", i.repos_dir, t!("common.default")) }
                         })))
-                        .child(small("Novos repositórios são clonados aqui. Os já cadastrados continuam onde estão.")),
+                        .child(small(t!("settings.repos_dir_desc"))),
                     view()
                         .flex_row()
                         .gap_2()
-                        .child(button("Abrir", Kind::Default, move || open_folder(ui, info.get_untracked().repos_dir)))
+                        .child(button(t!("action.open"), Kind::Default, move || open_folder(ui, info.get_untracked().repos_dir)))
                         .child(when(move || info.with(|i| i.repos_dir != i.default_repos_dir), move || {
-                            button("Usar padrão", Kind::Default, move || {
-                                command(ui, sync::set_repos_dir(sync::shared(), String::new()), Some("Configuração salva"), |_| {})
+                            button(t!("settings.use_default"), Kind::Default, move || {
+                                command(ui, sync::set_repos_dir(sync::shared(), String::new()), Some(t!("toast.saved")), |_| {})
                             })
                         }))
-                        .child(button("Alterar…", Kind::Primary, pick_dir)),
+                        .child(button(t!("settings.change"), Kind::Primary, pick_dir)),
                 ))
                 .child(setting(
-                    if cfg!(windows) { "Iniciar com o Windows" } else { "Iniciar com o sistema" },
-                    small(if cfg!(windows) {
-                        "Abre minimizado na bandeja ao entrar no Windows, para os repositórios continuarem sincronizados."
-                    } else {
-                        "Abre minimizado na bandeja ao entrar na sua sessão, para os repositórios continuarem sincronizados."
-                    }),
+                    if cfg!(windows) { t!("settings.autostart_windows") } else { t!("settings.autostart_linux") },
+                    small(if cfg!(windows) { t!("settings.autostart_windows_desc") } else { t!("settings.autostart_linux_desc") }),
                     ui::toggle(move || info.with(|i| i.autostart), toggle_autostart),
                 ))
                 .child(setting(
-                    "Continuar na bandeja ao fechar",
+                    t!("settings.tray"),
                     small(if cfg!(windows) {
-                        "Fechar a janela mantém a sincronização rodando. Para encerrar, use “Sair” no ícone da bandeja."
+                        t!("settings.tray_desc")
                     } else {
-                        "Fechar a janela mantém a sincronização rodando. Para encerrar, use “Sair” no ícone da bandeja. \
-                         Se o ícone não aparecer (comum no GNOME sem a extensão AppIndicator), abra o SaveBeforeDeath \
-                         de novo pelo menu de aplicativos para trazer a janela de volta."
+                        format!("{} {}", t!("settings.tray_desc"), t!("settings.tray_desc_linux"))
                     }),
                     ui::toggle(move || info.with(|i| i.close_to_tray), move || {
                         let on = !info.get_untracked().close_to_tray;
                         info.update(|i| i.close_to_tray = on);
                         run_bg(sync::set_close_to_tray(sync::shared(), on));
-                        ui.toast("Configuração salva", false);
+                        ui.toast(t!("toast.saved"), false);
                     }),
                 ))
                 .child(setting(
-                    "Verificar atualizações automaticamente",
-                    small("A cada 30 minutos o app consulta as releases do GitHub e avisa quando houver uma versão nova."),
+                    t!("settings.auto_update"),
+                    small(t!("settings.auto_update_desc")),
                     ui::toggle(move || info.with(|i| i.auto_update), move || {
                         let on = !info.get_untracked().auto_update;
                         info.update(|i| i.auto_update = on);
                         run_bg(sync::set_auto_update(sync::shared(), on));
-                        ui.toast("Configuração salva", false);
+                        ui.toast(t!("toast.saved"), false);
                         if on {
                             ui.check_updates(false);
                         }
                     }),
                 ))
                 .child(setting(
-                    "Dados do aplicativo",
+                    t!("settings.data"),
                     small(move || info.with(|i| i.data_dir.clone())),
-                    button("Abrir", Kind::Default, move || open_folder(ui, info.get_untracked().data_dir)),
+                    button(t!("action.open"), Kind::Default, move || open_folder(ui, info.get_untracked().data_dir)),
                 ))
                 .child(setting(
-                    "Como funciona",
-                    small(
-                        "A cada 10 s o agendador verifica quais repositórios venceram o intervalo e executa git fetch. \
-                         Se o fetch falhar, o repositório é marcado como offline e a cópia local é preservada. \
-                         Se funcionar, aplica os commits com git merge --ff-only.",
-                    ),
+                    t!("settings.how"),
+                    small(t!("settings.how_desc")),
                     view(),
                 ))
                 .child(setting(
-                    "Versão",
+                    t!("settings.version"),
                     small(move || {
-                        let g = info.with(|i| i.git_version.clone());
-                        format!(
-                            "SaveBeforeDeath {} · {}",
-                            env!("CARGO_PKG_VERSION"),
-                            if g.is_empty() { "verificando git…".to_string() } else { g }
-                        )
+                        let (g, missing) = info.with(|i| (i.git_version.clone(), i.git_missing));
+                        let git = if missing {
+                            t!("git.not_found")
+                        } else if g.is_empty() {
+                            t!("settings.checking_git")
+                        } else {
+                            g
+                        };
+                        format!("SaveBeforeDeath {} · {git}", env!("CARGO_PKG_VERSION"))
                     }),
                     view()
                         .flex_row()
                         .gap_2()
                         .child(when(move || ui.update.with(|u| u.is_some()), move || {
                             button(
-                                move || format!("Atualizar para v{}", ui.update.with(|u| u.as_ref().map(|u| u.version.clone()).unwrap_or_default())),
+                                move || t!("update.update_to", version = ui.update.with(|u| u.as_ref().map(|u| u.version.clone()).unwrap_or_default())),
                                 Kind::Primary,
                                 move || ui.apply_update(),
                             )
                         }))
                         .child(button(
-                            move || if ui.update_checking.get() { "Verificando…" } else { "Verificar atualizações" },
+                            move || if ui.update_checking.get() { t!("common.checking") } else { t!("settings.check_updates") },
                             Kind::Default,
                             move || ui.check_updates(true),
                         )),
                 )),
         )
+}
+
+/// Idioma: um select com "Automático" (segue o sistema) e os idiomas de `i18n::LANGUAGES`.
+fn language_setting(ui: Ui) -> impl IntoElement {
+    let mut items = vec![SelectItem::new(
+        i18n::AUTO,
+        t!("settings.language_auto", language = i18n::system_language().name),
+    )];
+    items.extend(i18n::LANGUAGES.iter().map(|l| SelectItem::new(l.code, l.name)));
+    let titles = items.clone();
+    let chosen = move || ui.info.with(|i| i.language.clone()).unwrap_or_else(|| i18n::AUTO.to_string());
+    let title = move || {
+        let v = chosen();
+        titles.iter().find(|i| i.value.as_ref() == v).map(|i| i.title.to_string()).unwrap_or(v)
+    };
+    setting(
+        t!("settings.language"),
+        small(t!("settings.language_desc")),
+        select()
+            .items(items)
+            .value(move || SelectValue::from(chosen()))
+            .accessibility_label(t!("settings.language"))
+            .popup_class("bg-popover text-popover-foreground border border-border rounded-md p-1 shadow-md")
+            .item_class("px-2 py-1.5 rounded-sm text-sm focus:bg-accent selected:font-medium")
+            .trigger(
+                view()
+                    .flex_row()
+                    .items_center()
+                    .justify_between()
+                    .gap_2()
+                    .w(px(220.0))
+                    .px_3()
+                    .py(px(6.0))
+                    .rounded(px(6.0))
+                    .border_1()
+                    .border_color(move || theme().input)
+                    .bg(move || theme().background)
+                    .cursor_pointer()
+                    .child(label(title))
+                    .child(text("▾").text_size(px(11.0)).text_color(ui::muted())),
+            )
+            .on_change(move |v: &Option<SharedString>| {
+                // "auto" (ou nada) = o idioma do sistema.
+                let code = v.as_ref().and_then(|v| i18n::LANGUAGES.iter().find(|l| l.code == v.as_ref())).map(|l| l.code);
+                ui.set_language(code);
+            }),
+    )
 }
 
 // ───────────────────────── Toast ─────────────────────────

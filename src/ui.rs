@@ -1,11 +1,12 @@
 //! Formatação e componentes visuais reaproveitados pelas telas.
 
-use chrono::{DateTime, Local, Utc};
+use chrono::{DateTime, Utc};
 use nsh_base::theme;
 use nsh_core::element::{FontWeight, ImageSrc};
 use nsh_core::prelude::*;
 
 use crate::store::{EventKind, Repo, Status};
+use sbd_core::{i18n, t};
 
 // ───────────────────────── Cores ─────────────────────────
 
@@ -44,14 +45,14 @@ pub fn health(r: &Repo) -> Health {
     }
 }
 
-pub fn health_label(h: Health) -> &'static str {
+pub fn health_label(h: Health) -> String {
     match h {
-        Health::Syncing => "Sincronizando",
-        Health::Offline => "Offline",
-        Health::Error => "Erro",
-        Health::Paused => "Pausado",
-        Health::Online => "Online",
-        Health::Pending => "Pendente",
+        Health::Syncing => t!("health.syncing"),
+        Health::Offline => t!("health.offline"),
+        Health::Error => t!("health.error"),
+        Health::Paused => t!("health.paused"),
+        Health::Online => t!("health.online"),
+        Health::Pending => t!("health.pending"),
     }
 }
 
@@ -89,19 +90,19 @@ pub fn next_run(r: &Repo) -> Option<DateTime<Utc>> {
 // ───────────────────────── Formatação ─────────────────────────
 
 pub fn time_ago(t: Option<DateTime<Utc>>, now: DateTime<Utc>) -> String {
-    let Some(t) = t else { return "nunca".into() };
+    let Some(t) = t else { return t!("time.never") };
     let s = (now - t).num_seconds();
     let future = s < 0;
     let a = s.unsigned_abs();
     let txt = match a {
         // Pequenas diferenças de relógio entre o `now` da UI e o backend contam como "agora".
-        0..=44 => return "agora mesmo".into(),
-        45..=3599 => format!("{} min", (a / 60).max(1)),
-        3600..=86_399 => format!("{} h", a / 3600),
-        86_400..=2_591_999 => format!("{} d", a / 86_400),
+        0..=44 => return t!("time.just_now"),
+        45..=3599 => t!("time.minutes", count = (a / 60).max(1)),
+        3600..=86_399 => t!("time.hours", count = a / 3600),
+        86_400..=2_591_999 => t!("time.days_short", count = a / 86_400),
         _ => return fmt_date(Some(t)),
     };
-    if future { format!("em {txt}") } else { format!("há {txt}") }
+    if future { t!("time.in", time = txt) } else { t!("time.ago", time = txt) }
 }
 
 pub fn parse_date(s: &str) -> Option<DateTime<Utc>> {
@@ -109,20 +110,16 @@ pub fn parse_date(s: &str) -> Option<DateTime<Utc>> {
 }
 
 pub fn fmt_date(t: Option<DateTime<Utc>>) -> String {
-    t.map(|t| t.with_timezone(&Local).format("%d/%m/%Y %H:%M").to_string()).unwrap_or_else(|| "—".into())
+    t.map(i18n::datetime).unwrap_or_else(|| "—".into())
 }
 
 pub fn fmt_interval(min: u64) -> String {
-    match min {
-        m if m % 1440 == 0 => format!("A cada {} {}", m / 1440, if m == 1440 { "dia" } else { "dias" }),
-        m if m % 60 == 0 => format!("A cada {} h", m / 60),
-        m => format!("A cada {m} min"),
-    }
+    i18n::interval(min)
 }
 
 /// Origem de um repositório: provedor (mesma detecção do `remote.rs`) e rótulo
 /// `host/caminho`, como o `parseSource()` do app.js.
-pub fn source(url: &str) -> (&'static str, &'static str, String) {
+pub fn source(url: &str) -> (&'static str, String, String) {
     let parsed = crate::remote::parse(url.trim());
     let (provider, provider_label) = crate::remote::provider_for(parsed.host.as_deref());
     let path = parsed.path.unwrap_or_else(|| url.to_string());
@@ -265,7 +262,7 @@ pub fn panel() -> View {
 }
 
 /// Linha chave/valor (detalhes e configurações).
-pub fn kv(key: &'static str, value: impl IntoElement) -> View {
+pub fn kv(key: impl IntoReactive<SharedString>, value: impl IntoElement) -> View {
     view()
         .flex_row()
         .gap_3()
@@ -295,7 +292,7 @@ pub fn toggle(on: impl Fn() -> bool + Copy + 'static, on_press: impl Fn() + 'sta
 }
 
 /// Campo de texto controlado por um signal.
-pub fn text_field(value: Signal<String>, placeholder: &'static str) -> impl IntoElement {
+pub fn text_field(value: Signal<String>, placeholder: impl Into<String>) -> impl IntoElement {
     nsh_core::element::input()
         .px_3()
         .py_2()
@@ -304,7 +301,7 @@ pub fn text_field(value: Signal<String>, placeholder: &'static str) -> impl Into
         .border_color(move || theme().input)
         .bg(move || theme().background)
         .value(move || value.get())
-        .placeholder(placeholder)
+        .placeholder(placeholder.into())
         .on_change(move |v: &str| value.set(v.to_owned()))
 }
 
@@ -335,7 +332,7 @@ pub fn feed_item(ui: crate::Ui, e: ReadSignal<crate::store::Event>) -> impl Into
                         .text_size(px(13.0))
                         .font_weight(FontWeight::MEDIUM),
                 )
-                .child(small(move || e.with(|e| e.message.clone())).number_of_lines(2)),
+                .child(small(move || e.with(|e| e.text())).number_of_lines(2)),
         )
         .child(small(move || {
             let n = ui.now.get();
@@ -343,6 +340,6 @@ pub fn feed_item(ui: crate::Ui, e: ReadSignal<crate::store::Event>) -> impl Into
         }))
 }
 
-pub fn empty(msg: &'static str) -> impl IntoElement {
+pub fn empty(msg: impl IntoReactive<SharedString>) -> impl IntoElement {
     view().p_6().items_center().child(small(msg).text_center())
 }

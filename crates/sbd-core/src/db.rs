@@ -94,7 +94,7 @@ pub struct Error(pub String);
 
 impl From<rusqlite::Error> for Error {
     fn from(e: rusqlite::Error) -> Self {
-        Error(format!("erro no banco de dados: {e}"))
+        Error(crate::t!("db.error", error = e))
     }
 }
 impl From<String> for Error {
@@ -133,7 +133,7 @@ pub struct Db {
 impl Db {
     /// Abre (ou cria) o banco na pasta de dados e aplica as migrações.
     pub fn open(data_dir: &Path) -> Result<Db> {
-        std::fs::create_dir_all(data_dir).map_err(|e| format!("não foi possível criar {}: {e}", data_dir.display()))?;
+        std::fs::create_dir_all(data_dir).map_err(|e| crate::t!("db.create_dir", path = data_dir.display(), error = e))?;
         let path = data_dir.join(FILE_NAME);
         let mut conn = Connection::open(&path)?;
         conn.busy_timeout(Duration::from_secs(5))?;
@@ -171,7 +171,7 @@ impl Db {
         let db = self.clone();
         tokio::task::spawn_blocking(move || f(&mut db.lock()))
             .await
-            .map_err(|e| Error(format!("tarefa do banco falhou: {e}")))?
+            .map_err(|e| Error(crate::t!("db.task_failed", error = e)))?
     }
 
     /// Leitura rápida sem esperar: usada pela thread da janela, que não pode travar.
@@ -202,9 +202,7 @@ fn migrate(conn: &mut Connection, legacy_dir: Option<&Path>) -> Result<()> {
     let imported = immediate(conn, |tx| {
         let version: usize = tx.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))? as usize;
         if version > MIGRATIONS.len() {
-            return Err(Error(format!(
-                "O banco de dados foi criado por uma versão mais nova do SaveBeforeDeath (esquema v{version})."
-            )));
+            return Err(Error(crate::t!("db.newer_schema", version = version)));
         }
         for sql in &MIGRATIONS[version..] {
             tx.execute_batch(sql)?;
@@ -221,7 +219,7 @@ fn migrate(conn: &mut Connection, legacy_dir: Option<&Path>) -> Result<()> {
     for file in imported {
         let bak = file.with_extension("json.bak");
         if let Err(e) = std::fs::rename(&file, &bak) {
-            eprintln!("⚠  não foi possível renomear {}: {e}", file.display());
+            eprintln!("⚠  {}", crate::t!("db.rename_failed", path = file.display(), error = e));
         }
     }
     Ok(())
@@ -265,7 +263,7 @@ fn read_json<T: for<'de> serde::Deserialize<'de>>(path: &Path) -> Option<T> {
         Ok(v) => Some(v),
         Err(e) => {
             // Mantém o arquivo como está para não perder nada.
-            eprintln!("⚠  não foi possível importar {}: {e}", path.display());
+            eprintln!("⚠  {}", crate::t!("db.import_failed", path = path.display(), error = e));
             None
         }
     }
@@ -544,6 +542,22 @@ pub fn set_setting(conn: &Connection, key: &str, value: &Value) -> Result<()> {
         )?;
     }
     Ok(())
+}
+
+/// Lê só o idioma gravado, sem criar a pasta nem o banco e sem migrar: o CLI
+/// precisa dele antes de montar a ajuda. `None` se não houver banco ou escolha.
+pub fn read_language(data_dir: &Path) -> Option<String> {
+    let path = data_dir.join(FILE_NAME);
+    if !path.is_file() {
+        return None;
+    }
+    let conn = Connection::open_with_flags(&path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).ok()?;
+    let _ = conn.busy_timeout(Duration::from_secs(2));
+    let raw: String = conn
+        .query_row("SELECT value FROM settings WHERE key = 'language'", [], |r| r.get(0))
+        .optional()
+        .ok()??;
+    serde_json::from_str::<Value>(&raw).ok()?.as_str().map(str::to_string)
 }
 
 fn save_settings(conn: &Connection, s: &Settings) -> Result<()> {

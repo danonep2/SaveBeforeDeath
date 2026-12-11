@@ -61,7 +61,7 @@ pub fn shared() -> Shared {
                 Ok(db) => (db, None),
                 Err(e) => {
                     log::error!("{e}");
-                    (Db::open_memory().expect("banco em memória"), Some(format!("Não foi possível abrir os dados: {e}")))
+                    (Db::open_memory().expect("banco em memória"), Some(sbd_core::t!("app.data_open_failed", error = e)))
                 }
             };
             Arc::new(AppState {
@@ -278,6 +278,14 @@ pub async fn set_close_to_tray(st: Shared, on: bool) {
     st.notify();
 }
 
+/// `None` = o idioma do sistema.
+pub async fn set_language(st: Shared, code: Option<&'static str>) {
+    if let Err(e) = service::set_language(&st.db, code).await {
+        log::error!("{e}");
+    }
+    st.notify();
+}
+
 pub async fn set_auto_update(st: Shared, on: bool) {
     if let Err(e) = service::set_auto_update(&st.db, on).await {
         log::error!("{e}");
@@ -291,10 +299,10 @@ pub async fn known_folder(st: &Shared, path: &str) -> Result<(), String> {
         || Path::new(path) == st.data_dir
         || Path::new(path) == st.repos_dir().await;
     if !known {
-        return Err("Pasta desconhecida".into());
+        return Err(sbd_core::t!("app.unknown_folder"));
     }
     if !Path::new(path).exists() {
-        return Err("A pasta ainda não existe".into());
+        return Err(sbd_core::t!("app.folder_missing"));
     }
     Ok(())
 }

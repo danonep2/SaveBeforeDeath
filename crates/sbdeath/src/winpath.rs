@@ -37,7 +37,7 @@ mod imp {
     fn read(key: &windows_registry::Key) -> Result<(String, bool), String> {
         match key.get_type("Path") {
             Ok(ty) => {
-                let v = key.get_string("Path").map_err(|e| format!("não foi possível ler o PATH: {e}"))?;
+                let v = key.get_string("Path").map_err(|e| sbd_core::t!("cli.err.path_read", error = e))?;
                 Ok((v, ty == Type::ExpandString))
             }
             // Sem PATH de usuário ainda.
@@ -53,7 +53,7 @@ mod imp {
         } else {
             key.set_string("Path", value)
         };
-        r.map_err(|e| format!("não foi possível gravar o PATH: {e}"))?;
+        r.map_err(|e| sbd_core::t!("cli.err.path_write", error = e))?;
         broadcast();
         Ok(())
     }
@@ -103,12 +103,12 @@ pub use imp::{add, remove};
 
 #[cfg(not(windows))]
 pub fn add(_dir: &str) -> Result<bool, String> {
-    Err("só é usado pelo instalador do Windows".into())
+    Err(sbd_core::t!("cli.err.windows_only"))
 }
 
 #[cfg(not(windows))]
 pub fn remove(_dir: &str) -> Result<bool, String> {
-    Err("só é usado pelo instalador do Windows".into())
+    Err(sbd_core::t!("cli.err.windows_only"))
 }
 
 #[cfg(test)]

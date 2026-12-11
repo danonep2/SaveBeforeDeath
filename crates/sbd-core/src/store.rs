@@ -167,6 +167,9 @@ impl EventKind {
     }
 }
 
+/// Um item do histórico. `message` guarda só o detalhe que não dá para
+/// traduzir (a linha de erro do git); o texto mostrado vem de [`Event::text`],
+/// no idioma atual.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Event {
     pub id: String,
@@ -190,6 +193,22 @@ impl Event {
             at: Utc::now(),
         }
     }
+
+    /// Texto do evento no idioma atual ("3 novos commits", "Remoto indisponível — …").
+    pub fn text(&self) -> String {
+        match self.kind {
+            EventKind::Added => crate::t!("event.added"),
+            EventKind::Removed => crate::t!("event.removed"),
+            EventKind::Clone => crate::t!("event.cloned", count = self.commits),
+            EventKind::Pull => crate::t!("event.pulled", count = self.commits),
+            EventKind::Offline => {
+                // Versões até a 1.1 gravavam a frase pronta, em português.
+                let detail = self.message.strip_prefix("Remoto indisponível — ").unwrap_or(&self.message);
+                crate::t!("event.offline", detail = detail)
+            }
+            EventKind::Error => self.message.clone(),
+        }
+    }
 }
 
 /// Preferências do usuário (tabela `settings`, uma linha por chave).
@@ -204,11 +223,14 @@ pub struct Settings {
     /// Procura atualizações nas releases do GitHub a cada 30 min.
     #[serde(default = "yes")]
     pub auto_update: bool,
+    /// Idioma (`ptbr`, `en`…). `None` = o do sistema (veja `i18n`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { repos_dir: None, close_to_tray: true, auto_update: true }
+        Self { repos_dir: None, close_to_tray: true, auto_update: true, language: None }
     }
 }
 

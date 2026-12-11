@@ -8,7 +8,7 @@ license = "MIT"
 
 [dependencies]
 sbd-core = { path = "../sbd-core" }
-clap = { version = "4", features = ["derive"] }
+clap = { version = "4", features = ["derive", "string"] }
 tokio = { version = "1", features = ["rt", "macros"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

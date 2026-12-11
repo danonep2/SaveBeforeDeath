@@ -12,6 +12,7 @@
 
 use std::{io::Read, path::PathBuf, time::Duration};
 
+use sbd_core::t;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
@@ -79,11 +80,11 @@ pub async fn check() -> Result<Option<Update>, String> {
             .timeout(Duration::from_secs(15))
             .call()
             .map_err(|e| match e {
-                ureq::Error::Status(404, _) => "Nenhuma release publicada".to_string(),
-                ureq::Error::Status(403 | 429, _) => "Limite de consultas ao GitHub atingido; tente mais tarde".to_string(),
-                other => format!("Não foi possível consultar o GitHub: {other}"),
+                ureq::Error::Status(404, _) => t!("update.err_no_release"),
+                ureq::Error::Status(403 | 429, _) => t!("update.err_rate_limit"),
+                other => t!("update.err_query", error = other),
             })?;
-        let release: Release = resp.into_json().map_err(|e| format!("Resposta inesperada do GitHub: {e}"))?;
+        let release: Release = resp.into_json().map_err(|e| t!("update.err_response", error = e))?;
         Ok(evaluate(release, CURRENT))
     })
     .await
@@ -141,7 +142,7 @@ pub fn is_installed() -> bool {
 /// Baixa o instalador para a pasta temporária e confere o SHA-256. Devolve o caminho.
 pub async fn download(update: Update) -> Result<PathBuf, String> {
     tokio::task::spawn_blocking(move || {
-        let url = update.setup_url.as_deref().ok_or("A release não tem instalador")?;
+        let url = update.setup_url.as_deref().ok_or_else(|| t!("update.err_no_installer"))?;
         let name = update.setup_name.clone().unwrap_or_else(|| format!("SaveBeforeDeath-{}-setup.exe", update.version));
         let agent = agent();
 
@@ -151,37 +152,37 @@ pub async fn download(update: Update) -> Result<PathBuf, String> {
                     .get(u)
                     .timeout(Duration::from_secs(30))
                     .call()
-                    .map_err(|e| format!("Falha ao baixar SHA256SUMS.txt: {e}"))?
+                    .map_err(|e| t!("update.err_sums_download", error = e))?
                     .into_string()
                     .map_err(|e| e.to_string())?;
-                Some(checksum_for(&sums, &name).ok_or_else(|| format!("{name} não está no SHA256SUMS.txt"))?)
+                Some(checksum_for(&sums, &name).ok_or_else(|| t!("update.err_not_in_sums", file = name))?)
             }
             None => None,
         };
         let Some(expected) = expected else {
-            return Err("A release não tem SHA256SUMS.txt; atualize pela página da release".into());
+            return Err(t!("update.err_no_sums"));
         };
 
         let resp = agent
             .get(url)
             .timeout(Duration::from_secs(15 * 60))
             .call()
-            .map_err(|e| format!("Falha ao baixar o instalador: {e}"))?;
+            .map_err(|e| t!("update.err_download", error = e))?;
         let mut bytes = Vec::new();
         resp.into_reader()
             .take(512 * 1024 * 1024)
             .read_to_end(&mut bytes)
-            .map_err(|e| format!("Falha ao baixar o instalador: {e}"))?;
+            .map_err(|e| t!("update.err_download", error = e))?;
 
         let got = hex(&Sha256::digest(&bytes));
         if !got.eq_ignore_ascii_case(&expected) {
-            return Err("O instalador baixado não confere com o SHA256SUMS.txt; atualização cancelada".into());
+            return Err(t!("update.err_checksum"));
         }
 
         let dir = std::env::temp_dir().join("SaveBeforeDeath-update");
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         let path = dir.join(sanitize(&name));
-        std::fs::write(&path, &bytes).map_err(|e| format!("Não foi possível salvar o instalador: {e}"))?;
+        std::fs::write(&path, &bytes).map_err(|e| t!("update.err_save", error = e))?;
         Ok(path)
     })
     .await
@@ -212,13 +213,13 @@ pub fn launch_installer(setup: &std::path::Path) -> Result<(), String> {
         // CREATE_NO_WINDOW | DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP: sobrevive ao app.
         .creation_flags(0x0800_0000 | 0x0000_0008 | 0x0000_0200)
         .spawn()
-        .map_err(|e| format!("Não foi possível iniciar o instalador: {e}"))?;
+        .map_err(|e| t!("update.err_launch", error = e))?;
     Ok(())
 }
 
 #[cfg(not(windows))]
 pub fn launch_installer(_setup: &std::path::Path) -> Result<(), String> {
-    Err("A instalação automática só existe no Windows".into())
+    Err(t!("update.err_windows_only"))
 }
 
 /// O hash de `name` num `SHA256SUMS.txt` (`<hash>  <arquivo>` por linha).

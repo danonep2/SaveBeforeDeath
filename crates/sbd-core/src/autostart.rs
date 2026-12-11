@@ -51,10 +51,7 @@ pub fn set(exe: &Path, on: bool) -> Result<(), String> {
     if out.status.success() || !on {
         Ok(())
     } else {
-        Err(format!(
-            "Não foi possível alterar a inicialização automática: {}",
-            String::from_utf8_lossy(&out.stderr).trim()
-        ))
+        Err(crate::t!("autostart.failed", error = String::from_utf8_lossy(&out.stderr).trim()))
     }
 }
 
@@ -90,8 +87,8 @@ pub fn enabled(exe: &Path) -> bool {
 
 #[cfg(not(windows))]
 pub fn set(exe: &Path, on: bool) -> Result<(), String> {
-    let file = autostart_file().ok_or("Pasta pessoal ($HOME) não encontrada")?;
-    let fail = |e: std::io::Error| format!("Não foi possível alterar a inicialização automática: {e}");
+    let file = autostart_file().ok_or_else(|| crate::t!("autostart.no_home"))?;
+    let fail = |e: std::io::Error| crate::t!("autostart.failed", error = e);
     if !on {
         return match std::fs::remove_file(&file) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(fail(e)),
@@ -99,8 +96,9 @@ pub fn set(exe: &Path, on: bool) -> Result<(), String> {
         };
     }
     let entry = format!(
-        "[Desktop Entry]\nType=Application\nName=SaveBeforeDeath\nComment=Sincronização automática de repositórios Git\n\
+        "[Desktop Entry]\nType=Application\nName=SaveBeforeDeath\nComment={}\n\
          Exec={}\nIcon=com.savebeforedeath.desktop\nTerminal=false\nStartupNotify=false\nX-GNOME-Autostart-enabled=true\n",
+        crate::t!("autostart.comment"),
         autostart_exec(exe)
     );
     if let Some(dir) = file.parent() {

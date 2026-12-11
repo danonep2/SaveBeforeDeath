@@ -1,0 +1,519 @@
+{
+  "common": {
+    "checking": "Checking…",
+    "default": "default",
+    "remote_default": "remote default",
+    "unknown": "unknown",
+    "unknown_error": "unknown error",
+    "yes": "yes",
+    "no": "no"
+  },
+  "lang": {
+    "invalid": "invalid language: {value} (use {options})"
+  },
+  "time": {
+    "never": "never",
+    "now": "now",
+    "just_now": "just now",
+    "soon": "in a moment",
+    "ago": "{time} ago",
+    "in": "in {time}",
+    "minutes": "{count} min",
+    "hours": "{count} h",
+    "days_short": "{count} d",
+    "days": { "one": "{count} day", "other": "{count} days" },
+    "months": { "one": "{count} month", "other": "{count} months" },
+    "years": { "one": "{count} year", "other": "{count} years" }
+  },
+  "interval": {
+    "minutes": "Every {count} min",
+    "hours": "Every {count} h",
+    "days": { "one": "Every {count} day", "other": "Every {count} days" }
+  },
+  "health": {
+    "syncing": "Syncing",
+    "offline": "Offline",
+    "error": "Error",
+    "paused": "Paused",
+    "online": "Online",
+    "pending": "Pending"
+  },
+  "event": {
+    "added": "Repository added",
+    "removed": "Repository removed",
+    "cloned": { "one": "Cloned ({count} commit)", "other": "Cloned ({count} commits)" },
+    "pulled": { "one": "{count} new commit", "other": "{count} new commits" },
+    "offline": "Remote unavailable — {detail}"
+  },
+  "error": {
+    "invalid_url": "Invalid URL",
+    "invalid_branch": "Invalid branch",
+    "git_missing": "Git not found. Install Git to use SaveBeforeDeath.",
+    "url_required": "Enter the repository URL",
+    "already_registered": "This repository is already registered",
+    "folder_in_use": "Another repository already uses this folder",
+    "repo_not_found": "Repository not found",
+    "absolute_path": "Use an absolute path",
+    "create_folder": "Could not create the folder: {error}"
+  },
+  "db": {
+    "error": "database error: {error}",
+    "task_failed": "database task failed: {error}",
+    "newer_schema": "The database was created by a newer version of SaveBeforeDeath (schema v{version}).",
+    "create_dir": "could not create {path}: {error}",
+    "rename_failed": "could not rename {path}: {error}",
+    "import_failed": "could not import {path}: {error}"
+  },
+  "git": {
+    "not_found": "git not found",
+    "timeout": "git timed out ({seconds} s)",
+    "spawn_failed": "failed to run git: {error}",
+    "exit_status": "git exited with {status}",
+    "folder_not_repo": "The folder {path} already exists and is not a git repository",
+    "branch_gone": "The remote branch {branch} no longer exists"
+  },
+  "provider": {
+    "local": "Local repository",
+    "git": "Git server"
+  },
+  "remote": {
+    "hint_auth": "Authentication required (private or nonexistent repository). Set up your credentials in Git — e.g. run a git clone once from the terminal.",
+    "hint_ssh": "No SSH access. Check that your SSH key is set up for this host, or use the HTTPS URL.",
+    "hint_not_found": "Repository not found.",
+    "hint_network": "Could not connect to the server (no internet or invalid host).",
+    "private": "Private",
+    "public": "Public",
+    "archived": "Archived",
+    "forks": { "one": "{count} fork", "other": "{count} forks" },
+    "updated": "Updated {time}",
+    "default_branch": "default: {branch}",
+    "empty": "empty repository"
+  },
+  "autostart": {
+    "failed": "Could not change the automatic startup: {error}",
+    "no_home": "Home folder ($HOME) not found",
+    "comment": "Automatic sync of Git repositories"
+  },
+  "app": {
+    "data_open_failed": "Could not open the data: {error}",
+    "unknown_folder": "Unknown folder",
+    "folder_missing": "The folder does not exist yet"
+  },
+  "action": {
+    "add": "Add",
+    "cancel": "Cancel",
+    "open": "Open",
+    "remove": "Remove",
+    "sync_all": "Sync all"
+  },
+  "nav": {
+    "repos": "Repositories",
+    "activity": "Activity",
+    "offline": "Offline",
+    "settings": "Settings"
+  },
+  "sidebar": {
+    "local": "Local",
+    "next_sync": "Next sync",
+    "syncing": "Syncing {count}…",
+    "watching": { "one": "Watching {count} repository", "other": "Watching {count} repositories" }
+  },
+  "topbar": {
+    "all_repos": "All repositories",
+    "add": "+ Add"
+  },
+  "tray": {
+    "open": "Open SaveBeforeDeath",
+    "sync_all": "Sync all now",
+    "quit": "Quit",
+    "repos": { "one": "{count} repository", "other": "{count} repositories" },
+    "offline": "{count} offline",
+    "errors": "{count} with errors"
+  },
+  "update": {
+    "available": "Update available",
+    "whats_new": "What's new",
+    "update": "Update",
+    "update_to": "Update to v{version}",
+    "downloading": "Downloading…",
+    "installing": "Installing…",
+    "err_no_release": "No published release",
+    "err_rate_limit": "GitHub rate limit reached; try again later",
+    "err_query": "Could not reach GitHub: {error}",
+    "err_response": "Unexpected response from GitHub: {error}",
+    "err_no_installer": "The release has no installer",
+    "err_sums_download": "Failed to download SHA256SUMS.txt: {error}",
+    "err_not_in_sums": "{file} is not listed in SHA256SUMS.txt",
+    "err_no_sums": "The release has no SHA256SUMS.txt; update from the release page",
+    "err_download": "Failed to download the installer: {error}",
+    "err_checksum": "The downloaded installer does not match SHA256SUMS.txt; update cancelled",
+    "err_save": "Could not save the installer: {error}",
+    "err_launch": "Could not start the installer: {error}",
+    "err_windows_only": "Automatic installation is only available on Windows"
+  },
+  "toast": {
+    "saved": "Setting saved",
+    "no_active_repos": "No active repositories",
+    "syncing_repos": { "one": "Syncing {count} repository…", "other": "Syncing {count} repositories…" },
+    "git_found": "Git found. All set!",
+    "update_available": "Update available: v{version}",
+    "up_to_date": "You are on the latest version (v{version})",
+    "download_at": "Download the new version at {url}",
+    "resumed": "Sync resumed",
+    "paused": "Sync paused",
+    "path_copied": "Path copied",
+    "repo_updated": "Repository updated",
+    "repo_added": "Repository added — cloning…",
+    "repo_removed": "Repository removed",
+    "repo_removed_files": "Repository removed and local copy deleted",
+    "browser_failed": "Could not open the browser"
+  },
+  "repos": {
+    "overview": "Overview",
+    "alerts": "Alerts",
+    "recent_activity": "Recent activity",
+    "recent_activity_empty": "Clones and new commits show up here.",
+    "no_match": "No repository matches the search.",
+    "add_card": "+ Add repository",
+    "search": "Search repositories...",
+    "grid": "Grid",
+    "list": "List"
+  },
+  "filter": {
+    "all": "All",
+    "online": "Online",
+    "offline": "Offline",
+    "error": "With errors",
+    "paused": "Paused"
+  },
+  "overview": {
+    "last_24h": "Last 24 hours",
+    "checked": "Checked",
+    "pulled": "Commits pulled"
+  },
+  "alerts": {
+    "empty_no_repos": "You will be alerted when a repository goes offline or fails.",
+    "all_good": "All good — every remote answered the last fetch."
+  },
+  "card": {
+    "offline_since": "Offline {time}",
+    "cloning": "Cloning repository…",
+    "waiting_first_sync": "Waiting for the first sync",
+    "synced": "synced {time}",
+    "never_synced": "never synced",
+    "last_contact": "last contact {time}",
+    "never_responded": "remote never responded",
+    "last_commit": "Last commit {time}"
+  },
+  "activity": {
+    "subtitle": "Clones, new commits pulled, errors and repositories that went offline.",
+    "empty": "No activity yet."
+  },
+  "offline": {
+    "subtitle": "Repositories whose remote did not answer the last git fetch. The local copy is kept safe.",
+    "empty": "✓ No offline repositories."
+  },
+  "settings": {
+    "subtitle": "Everything runs locally on this machine. No data leaves your computer besides git fetch itself.",
+    "language": "Language",
+    "language_desc": "Language of the app and of the sbdeath CLI. Automatic follows the system language.",
+    "language_auto": "Automatic ({language})",
+    "repos_dir": "Repositories folder",
+    "repos_dir_desc": "New repositories are cloned here. Existing ones stay where they are.",
+    "repos_dir_dialog": "Folder where new repositories will be cloned",
+    "use_default": "Use default",
+    "change": "Change…",
+    "autostart_windows": "Start with Windows",
+    "autostart_linux": "Start with the system",
+    "autostart_windows_desc": "Opens minimized to the tray when you sign in to Windows, so the repositories keep syncing.",
+    "autostart_linux_desc": "Opens minimized to the tray when you log in, so the repositories keep syncing.",
+    "tray": "Keep running in the tray when closed",
+    "tray_desc": "Closing the window keeps the sync running. To exit, use “Quit” on the tray icon.",
+    "tray_desc_linux": "If the icon does not show up (common on GNOME without the AppIndicator extension), open SaveBeforeDeath again from the applications menu to bring the window back.",
+    "auto_update": "Check for updates automatically",
+    "auto_update_desc": "Every 30 minutes the app checks the GitHub releases and lets you know when a new version is out.",
+    "data": "App data",
+    "how": "How it works",
+    "how_desc": "Every 10 s the scheduler checks which repositories are due and runs git fetch. If the fetch fails, the repository is marked offline and the local copy is kept. If it works, the commits are applied with git merge --ff-only.",
+    "version": "Version",
+    "checking_git": "checking git…",
+    "check_updates": "Check for updates"
+  },
+  "drawer": {
+    "sync_now": "Sync now",
+    "pause": "Pause",
+    "resume": "Resume",
+    "open_folder": "Open folder",
+    "edit": "Edit",
+    "section_status": "STATUS",
+    "section_repo": "REPOSITORY",
+    "section_activity": "ACTIVITY",
+    "health": "Status",
+    "remote": "Remote",
+    "remote_ok": "Answering fetch",
+    "remote_down": "Unreachable {time}",
+    "remote_unknown": "Not checked yet",
+    "last_contact": "Last contact",
+    "last_sync": "Last sync",
+    "next": "Next",
+    "description": "Description",
+    "origin": "Origin",
+    "branch": "Branch",
+    "local_folder": "Local folder",
+    "copy": "Copy",
+    "last_commit": "Last commit",
+    "author": "Author",
+    "hash": "Hash",
+    "added": "Added",
+    "no_activity": "No activity."
+  },
+  "form": {
+    "add_title": "Add repository",
+    "edit_title": "Edit repository",
+    "add_desc": "Enter the Git origin. The repository will be cloned and updated periodically.",
+    "edit_desc": "Change the origin, branch or sync interval.",
+    "url": "Origin URL",
+    "url_placeholder": "https://github.com/user/project.git",
+    "name": "Name",
+    "name_placeholder": "Generated from the URL",
+    "path_placeholder": "Default folder",
+    "clone_target": "Will be cloned into: {path}",
+    "choose": "Choose…",
+    "folder_dialog": "Local folder of the repository",
+    "interval": "Interval",
+    "remote_default": "Remote default",
+    "save": "Save",
+    "saving": "Saving…",
+    "inspecting": "Checking origin…",
+    "reachable": { "one": "Origin reachable · {count} branch", "other": "Origin reachable · {count} branches" },
+    "unreachable": "Could not reach the origin. {error}\nEnter the branch manually if you want. The repository will show as offline until the origin responds.",
+    "already_registered": "This origin is already registered as {name}."
+  },
+  "confirm": {
+    "title": "Remove repository",
+    "body": "The repository {name} will no longer be synced.",
+    "delete_files": "Also delete the local copy ({path}). This cannot be undone."
+  },
+  "gate": {
+    "title": "Git not found",
+    "body": "SaveBeforeDeath uses the Git installed on your computer to clone and update the repositories. Git was not found on this system, so the app stays locked until it is installed.",
+    "step1_windows": "Download and install Git from the official website: git-scm.com/downloads",
+    "step1_linux": "Install Git with your distribution's package manager: sudo apt install git (Ubuntu/Debian), sudo dnf install git (Fedora) or sudo pacman -S git (Arch).",
+    "step2_windows": "Finish the installation keeping the default options.",
+    "step2_linux": "Wait for the installation to finish.",
+    "step3": "Come back here and click Check again.",
+    "still_missing": "Git was still not found. If you just installed it, wait for the installation to finish or restart SaveBeforeDeath.",
+    "retry": "Check again",
+    "download": "Download Git",
+    "instructions": "See instructions"
+  },
+  "cli": {
+    "about": "SaveBeforeDeath from the terminal: keeps local copies of Git repositories always up to date.",
+    "after_help": "Repositories can be given by name, id or the beginning of the id.\nExit codes: 0 ok · 1 error · 2 wrong usage · 3 git not found · 4 sync failed",
+    "arg": {
+      "json": "JSON output (for scripts)",
+      "data_dir": "Data folder (default: SBD_DATA_DIR or the system data folder)"
+    },
+    "value": { "data_dir": "DIR" },
+    "help": "Print help",
+    "version": "Print version",
+    "heading": {
+      "usage": "Usage:",
+      "commands": "Commands",
+      "options": "Options",
+      "arguments": "Arguments"
+    },
+    "error_prefix": "error: {message}",
+    "opening": "Opening {target}",
+    "list": {
+      "about": "List the repositories",
+      "arg": {
+        "status": "Show only repositories with this status",
+        "search": "Filter by name, URL, branch or last commit message"
+      },
+      "empty": "No repositories registered. Use `sbdeath add <url>`.",
+      "empty_filter": "No repositories match this filter.",
+      "col": {
+        "name": "NAME",
+        "health": "STATUS",
+        "last_commit": "LAST COMMIT",
+        "synced": "SYNCED"
+      }
+    },
+    "offline": { "about": "List the repositories whose remote is unreachable" },
+    "show": {
+      "about": "Show the details of a repository",
+      "arg": { "repo": "Name, id or beginning of the id of the repository" },
+      "branch_configured": "{branch} (configured: {configured})",
+      "folder": "Folder",
+      "next": "Next (by the app)",
+      "next_check": "at the app's next check"
+    },
+    "inspect": {
+      "about": "Inspect an origin before registering it (platform, branches, description…)",
+      "arg": { "url": "HTTPS or SSH URL, or local path" },
+      "details": "Details",
+      "updated": "Updated",
+      "page": "Page",
+      "access": "Access",
+      "on_remote": "{count} on the remote"
+    },
+    "add": {
+      "about": "Register a repository and run the first clone",
+      "arg": {
+        "url": "HTTPS or SSH URL, or local path",
+        "name": "Name (default: the origin's)",
+        "description": "Description (default: the platform's, if any)",
+        "branch": "Branch to follow (default: the remote's default branch)",
+        "path": "Clone folder (relative to the repositories folder, or absolute)",
+        "interval": "Interval between syncs: 15, 30m, 2h, 1d (default: 15 min)",
+        "no_sync": "Only register; the clone is left to the app or to `sbdeath sync`"
+      },
+      "inspecting": "Checking {url}…",
+      "unreachable": "Warning: the remote did not respond ({error}). The repository will be registered anyway.",
+      "done": "Registered: {name} → {path}",
+      "no_sync": "The clone will be done by the app or with `sbdeath sync {id}`."
+    },
+    "edit": {
+      "about": "Change a repository",
+      "arg": {
+        "repo": "Name, id or beginning of the id of the repository",
+        "name": "New name",
+        "description": "Empty text removes the description (use --description=)",
+        "url": "New origin URL",
+        "branch": "Empty text goes back to the remote's default branch (use --branch=)",
+        "interval": "Interval between syncs: 15, 30m, 2h, 1d"
+      }
+    },
+    "pause": {
+      "about": "Pause the automatic sync of a repository",
+      "arg": { "repo": "Name, id or beginning of the id of the repository" }
+    },
+    "resume": {
+      "about": "Resume the automatic sync of a repository",
+      "arg": { "repo": "Name, id or beginning of the id of the repository" }
+    },
+    "sync": {
+      "about": "Sync now (fetch + fast-forward merge)",
+      "arg": {
+        "repos": "Repositories to sync",
+        "all": "All repositories that are not paused"
+      },
+      "need_repos": "give the repositories or use --all",
+      "nothing": "Nothing to sync.",
+      "cloning": "cloning…",
+      "syncing": "syncing…",
+      "up_to_date": "already up to date",
+      "busy": "is already being synced by another process (the app?)",
+      "gone": "was removed during the sync"
+    },
+    "remove": {
+      "about": "Remove a repository from SaveBeforeDeath",
+      "arg": {
+        "repo": "Name, id or beginning of the id of the repository",
+        "delete_files": "Also delete the clone folder",
+        "yes": "Do not ask for confirmation"
+      },
+      "need_yes": "confirm with --yes to remove without asking",
+      "ask_delete": "Remove \"{name}\" and DELETE the folder {path}? [y/N]",
+      "ask_keep": "Remove \"{name}\" from SaveBeforeDeath? The folder {path} will be kept. [y/N]",
+      "cancelled": "Cancelled.",
+      "done": "Removed: {name}",
+      "folder_deleted": "Folder deleted: {path}",
+      "folder_kept": "The folder was not deleted (it does not exist or is not a git repository): {path}"
+    },
+    "open": {
+      "about": "Open a repository's folder in the file manager",
+      "arg": {
+        "repo": "Name, id or beginning of the id of the repository",
+        "repos": "Open the folder where repositories are cloned",
+        "data": "Open the SaveBeforeDeath data folder"
+      }
+    },
+    "path": {
+      "about": "Print the folder path of a repository",
+      "arg": { "repo": "Name, id or beginning of the id of the repository" }
+    },
+    "activity": {
+      "about": "Show the activity history",
+      "arg": {
+        "repo": "Only this repository",
+        "kind": "Only this event type",
+        "limit": "Number of events"
+      },
+      "col": {
+        "when": "WHEN",
+        "kind": "TYPE",
+        "repo": "REPOSITORY",
+        "message": "MESSAGE"
+      }
+    },
+    "config": {
+      "about": "Show or change the settings",
+      "set": {
+        "about": "Change a setting",
+        "arg": { "key": "Setting to change", "value": "New value (on/off for the toggles)" }
+      },
+      "reset": {
+        "about": "Reset a setting to the default",
+        "arg": { "key": "Setting to reset" }
+      },
+      "use_reset": "to go back to the default use `sbdeath config reset repos-dir`",
+      "data_dir": "Data folder",
+      "db": "Database"
+    },
+    "config_key": {
+      "repos_dir": "Folder where new repositories are cloned (absolute path)",
+      "close_to_tray": "Closing the window keeps the app in the tray (on/off)",
+      "autostart": "Open the app when the system starts (on/off)",
+      "auto_update": "Look for new app versions every 30 min (on/off)"
+    },
+    "doctor": {
+      "about": "Check git and the SaveBeforeDeath folders",
+      "arg": { "download": "Open the Git download page" },
+      "no_git": "not found — download it at {url} (or `sbdeath doctor --download`)",
+      "repos": { "one": "{count} repository", "other": "{count} repositories" },
+      "created_on_clone": "will be created on the first clone",
+      "app": "Desktop app",
+      "app_missing": "SaveBeforeDeath app not found next to sbdeath"
+    },
+    "gui": { "about": "Open the desktop app" },
+    "lang": {
+      "about": "Show or change the language of the app and the CLI (en, ptbr or auto)",
+      "arg": { "language": "Language: en, ptbr or auto (follows the system). Without a value, shows the current one" },
+      "current": "Language: {language}",
+      "available": "Available:",
+      "auto_desc": "follows the system language (now: {language})",
+      "auto_label": "automatic — {language}",
+      "hint": "To change it: sbdeath lang <language>",
+      "changed": "Language: {language}"
+    },
+    "done": {
+      "updated": "Updated",
+      "paused": "Paused",
+      "resumed": "Resumed"
+    },
+    "installer": {
+      "added": "added",
+      "already": "already contained",
+      "removed": "removed",
+      "absent": "did not contain"
+    },
+    "err": {
+      "interval_format": "use minutes (15), 30m, 2h or 1d",
+      "interval_range": "the interval goes from 1 minute to 7 days",
+      "invalid_bool": "invalid value: {value} (use on or off)",
+      "ambiguous": "\"{query}\" matches more than one repository; use the id:",
+      "not_found": "repository not found: {query} (see `sbdeath list`)",
+      "no_git": "Git not found. Install Git ({url}) or run `sbdeath doctor --download`.",
+      "nothing_to_edit": "nothing to change (see `sbdeath edit --help`)",
+      "folder_missing": "The folder does not exist yet: {path}",
+      "exe_dir": "unknown executable folder",
+      "open_failed": "could not open {target}: {error}",
+      "autostart_no_app": "SaveBeforeDeath app not found next to sbdeath; open the app and change it there",
+      "path_read": "could not read the PATH: {error}",
+      "path_write": "could not write the PATH: {error}",
+      "windows_only": "only used by the Windows installer"
+    }
+  }
+}

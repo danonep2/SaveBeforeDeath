@@ -7,6 +7,7 @@
 pub mod autostart;
 pub mod db;
 pub mod git;
+pub mod i18n;
 pub mod paths;
 pub mod remote;
 pub mod service;

@@ -15,31 +15,28 @@ use std::{
     process::ExitCode,
 };
 
-use clap::{Parser, Subcommand, ValueEnum};
+use clap::{builder::PossibleValue, Arg, ArgAction, Command, CommandFactory, FromArgMatches, Parser, Subcommand, ValueEnum};
 use sbd_core::{
     db::{self, Db},
-    git, paths, remote,
+    git, i18n, paths, remote,
     service::{self, CreateRepo, UpdateRepo},
     store::{self, EventKind, Repo, Status},
 };
+use sbd_core::t;
 use serde_json::{json, Value};
 
 // ───────────────────────── argumentos ─────────────────────────
+//
+// Os nomes dos comandos e opções são fixos; as descrições da ajuda vêm do
+// catálogo de idioma (`cli.*` em `crates/sbd-core/locales`), aplicadas por
+// [`localize`]: `cli.<comando>.about` e `cli.<comando>.arg.<id do argumento>`.
 
 #[derive(Parser)]
-#[command(
-    name = "sbdeath",
-    version,
-    about = "SaveBeforeDeath pelo terminal: mantém cópias locais de repositórios Git sempre atualizadas.",
-    after_help = "Os repositórios podem ser indicados pelo nome, pelo id ou pelo começo do id.\n\
-                  Códigos de saída: 0 ok · 1 erro · 2 uso incorreto · 3 git não encontrado · 4 sincronização com falha"
-)]
+#[command(name = "sbdeath", version)]
 struct Cli {
-    /// Saída em JSON (para scripts)
     #[arg(long, global = true)]
     json: bool,
 
-    /// Pasta de dados (padrão: SBD_DATA_DIR ou a pasta de dados do sistema)
     #[arg(long, global = true, value_name = "PASTA")]
     data_dir: Option<PathBuf>,
 
@@ -49,122 +46,89 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Cmd {
-    /// Lista os repositórios
     #[command(visible_alias = "ls")]
     List {
-        /// Mostra só os repositórios nessa situação
         #[arg(long, short, value_enum)]
         status: Option<StatusFilter>,
-        /// Filtra por nome, URL, branch ou mensagem do último commit
         #[arg(long, short = 'q')]
         search: Option<String>,
     },
-    /// Lista os repositórios cujo remoto está inacessível
     Offline,
-    /// Mostra os detalhes de um repositório
     Show { repo: String },
-    /// Consulta uma origin antes de cadastrar (plataforma, branches, descrição…)
     Inspect { url: String },
-    /// Cadastra um repositório e faz o primeiro clone
     Add {
-        /// URL HTTPS, SSH ou caminho local
         url: String,
         #[arg(long)]
         name: Option<String>,
         #[arg(long)]
         description: Option<String>,
-        /// Branch a acompanhar (padrão: a branch padrão do remoto)
         #[arg(long, short)]
         branch: Option<String>,
-        /// Pasta do clone (relativa à pasta dos repositórios ou absoluta)
         #[arg(long)]
         path: Option<PathBuf>,
-        /// Intervalo entre sincronizações: 15, 30m, 2h, 1d (padrão: 15 min)
         #[arg(long, short, value_parser = parse_interval)]
         interval: Option<u64>,
-        /// Só cadastra; o clone fica para o app ou para `sbdeath sync`
         #[arg(long)]
         no_sync: bool,
     },
-    /// Altera um repositório
     Edit {
         repo: String,
         #[arg(long)]
         name: Option<String>,
-        /// Texto vazio remove a descrição (use --description=)
         #[arg(long)]
         description: Option<String>,
         #[arg(long)]
         url: Option<String>,
-        /// Texto vazio volta para a branch padrão do remoto (use --branch=)
         #[arg(long, short)]
         branch: Option<String>,
-        /// Intervalo entre sincronizações: 15, 30m, 2h, 1d
         #[arg(long, short, value_parser = parse_interval)]
         interval: Option<u64>,
     },
-    /// Pausa a sincronização automática de um repositório
     Pause { repo: String },
-    /// Retoma a sincronização automática de um repositório
     Resume { repo: String },
-    /// Sincroniza agora (fetch + merge fast-forward)
     Sync {
-        /// Repositórios a sincronizar
         repos: Vec<String>,
-        /// Todos os repositórios que não estão pausados
         #[arg(long, short, conflicts_with = "repos")]
         all: bool,
     },
-    /// Remove um repositório do SaveBeforeDeath
     #[command(visible_alias = "rm")]
     Remove {
         repo: String,
-        /// Também apaga a pasta do clone
         #[arg(long)]
         delete_files: bool,
-        /// Não pede confirmação
         #[arg(long, short)]
         yes: bool,
     },
-    /// Abre a pasta de um repositório no gerenciador de arquivos
     Open {
         #[arg(required_unless_present_any = ["repos", "data"])]
         repo: Option<String>,
-        /// Abre a pasta onde os repositórios são clonados
         #[arg(long, conflicts_with_all = ["repo", "data"])]
         repos: bool,
-        /// Abre a pasta de dados do SaveBeforeDeath
         #[arg(long, conflicts_with_all = ["repo", "repos"])]
         data: bool,
     },
-    /// Mostra o caminho da pasta de um repositório
     Path { repo: String },
-    /// Mostra o histórico de atividade
     Activity {
-        /// Só deste repositório
         #[arg(long, short)]
         repo: Option<String>,
-        /// Só deste tipo de evento
         #[arg(long, short, value_enum)]
         kind: Option<KindFilter>,
-        /// Quantidade de eventos
         #[arg(long, short = 'n', default_value_t = 20)]
         limit: usize,
     },
-    /// Mostra ou altera as configurações
     Config {
         #[command(subcommand)]
         action: Option<ConfigCmd>,
     },
-    /// Verifica o git e as pastas do SaveBeforeDeath
     Doctor {
-        /// Abre a página de download do Git
         #[arg(long)]
         download: bool,
     },
-    /// Abre o app desktop
     Gui,
-    /// Usado pelo instalador do Windows (não aparece na ajuda)
+    Lang {
+        #[arg(value_name = "LANG")]
+        language: Option<String>,
+    },
     #[command(name = "__installer", hide = true)]
     Installer {
         #[command(subcommand)]
@@ -174,13 +138,10 @@ enum Cmd {
 
 #[derive(Subcommand)]
 enum InstallerCmd {
-    /// Coloca a pasta do sbdeath no PATH do usuário
     PathAdd {
-        /// Pasta a usar (padrão: a pasta deste executável)
         #[arg(long)]
         dir: Option<PathBuf>,
     },
-    /// Tira a pasta do sbdeath do PATH do usuário
     PathRemove {
         #[arg(long)]
         dir: Option<PathBuf>,
@@ -189,22 +150,33 @@ enum InstallerCmd {
 
 #[derive(Subcommand)]
 enum ConfigCmd {
-    /// Altera uma configuração
     Set { key: ConfigKey, value: String },
-    /// Volta uma configuração para o padrão
     Reset { key: ConfigKey },
 }
 
-#[derive(Clone, Copy, ValueEnum)]
+#[derive(Clone, Copy)]
 enum ConfigKey {
-    /// Pasta onde novos repositórios são clonados (caminho absoluto)
     ReposDir,
-    /// Fechar a janela mantém o app na bandeja (on/off)
     CloseToTray,
-    /// Abrir o app ao iniciar o sistema (on/off)
     Autostart,
-    /// Procurar versões novas do app a cada 30 min (on/off)
     AutoUpdate,
+}
+
+/// Feito à mão (e não com `derive`) para a descrição de cada chave vir do catálogo.
+impl ValueEnum for ConfigKey {
+    fn value_variants<'a>() -> &'a [Self] {
+        &[ConfigKey::ReposDir, ConfigKey::CloseToTray, ConfigKey::Autostart, ConfigKey::AutoUpdate]
+    }
+
+    fn to_possible_value(&self) -> Option<PossibleValue> {
+        let (name, help) = match self {
+            ConfigKey::ReposDir => ("repos-dir", t!("cli.config_key.repos_dir")),
+            ConfigKey::CloseToTray => ("close-to-tray", t!("cli.config_key.close_to_tray")),
+            ConfigKey::Autostart => ("autostart", t!("cli.config_key.autostart")),
+            ConfigKey::AutoUpdate => ("auto-update", t!("cli.config_key.auto_update")),
+        };
+        Some(PossibleValue::new(name).help(help))
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -249,10 +221,10 @@ fn parse_interval(s: &str) -> Result<u64, String> {
         Some('d') => (&s[..s.len() - 1], 1440),
         _ => (s.as_str(), 1),
     };
-    let n: u64 = num.trim().parse().map_err(|_| "use minutos (15), 30m, 2h ou 1d".to_string())?;
+    let n: u64 = num.trim().parse().map_err(|_| t!("cli.err.interval_format"))?;
     let total = n * mult;
     if total == 0 || total > service::MAX_INTERVAL_MINUTES {
-        return Err("o intervalo vai de 1 minuto a 7 dias".into());
+        return Err(t!("cli.err.interval_range"));
     }
     Ok(total)
 }
@@ -261,7 +233,7 @@ fn parse_bool(s: &str) -> Result<bool, Fail> {
     match s.trim().to_lowercase().as_str() {
         "on" | "true" | "1" | "sim" | "s" | "yes" | "y" => Ok(true),
         "off" | "false" | "0" | "não" | "nao" | "n" | "no" => Ok(false),
-        _ => Err(Fail::usage(format!("valor inválido: {s} (use on ou off)"))),
+        _ => Err(Fail::usage(t!("cli.err.invalid_bool", value = s))),
     }
 }
 
@@ -355,11 +327,11 @@ fn resolve<'a>(repos: &'a [Repo], query: &str) -> Result<&'a Repo, Fail> {
             1 => return Ok(found[0]),
             _ => {
                 let list = found.iter().map(|r| format!("  {}  {}", fmt::short_id(&r.id), r.name)).collect::<Vec<_>>();
-                return Err(format!("\"{q}\" combina com mais de um repositório; use o id:\n{}", list.join("\n")).into());
+                return Err(format!("{}\n{}", t!("cli.err.ambiguous", query = q), list.join("\n")).into());
             }
         }
     }
-    Err(format!("repositório não encontrado: {q} (veja `sbdeath list`)").into())
+    Err(t!("cli.err.not_found", query = q).into())
 }
 
 async fn ensure_git() -> CliResult {
@@ -368,7 +340,7 @@ async fn ensure_git() -> CliResult {
     }
     Err(Fail {
         code: EXIT_NO_GIT,
-        msg: format!("Git não encontrado. Instale o Git ({}) ou rode `sbdeath doctor --download`.", git::DOWNLOAD_URL),
+        msg: t!("cli.err.no_git", url = git::DOWNLOAD_URL),
     })
 }
 
@@ -376,16 +348,97 @@ async fn ensure_git() -> CliResult {
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> ExitCode {
-    let cli = Cli::parse();
+    // O idioma vem antes da leitura dos argumentos: a ajuda já sai traduzida.
+    let args: Vec<std::ffi::OsString> = std::env::args_os().collect();
+    let data_dir = data_dir_arg(&args).unwrap_or_else(paths::data_dir);
+    i18n::apply(db::read_language(&data_dir).as_deref());
+
+    let matches = localize(Cli::command(), "cli").get_matches_from(args);
+    let cli = Cli::from_arg_matches(&matches).unwrap_or_else(|e| e.exit());
     match run(cli).await {
         Ok(()) => ExitCode::SUCCESS,
         Err(f) => {
             if !f.msg.is_empty() {
-                eprintln!("erro: {}", f.msg);
+                eprintln!("{}", t!("cli.error_prefix", message = f.msg));
             }
             ExitCode::from(f.code)
         }
     }
+}
+
+/// `--data-dir PASTA` / `--data-dir=PASTA`, lido antes do clap (veja `main`).
+fn data_dir_arg(args: &[std::ffi::OsString]) -> Option<PathBuf> {
+    let mut it = args.iter().skip(1).map(|a| a.to_string_lossy().into_owned());
+    while let Some(a) = it.next() {
+        if a == "--" {
+            break;
+        }
+        if a == "--data-dir" {
+            return it.next().map(PathBuf::from);
+        }
+        if let Some(v) = a.strip_prefix("--data-dir=") {
+            return Some(PathBuf::from(v));
+        }
+    }
+    None
+}
+
+/// Aplica as descrições do catálogo de idioma a um comando e aos seus
+/// subcomandos: `<caminho>.about`, `<caminho>.after_help`,
+/// `<caminho>.arg.<id>` e `<caminho>.value.<id>` (o nome do valor, ex.: `<PASTA>`).
+/// Os nomes dos comandos e das opções não mudam.
+fn localize(cmd: Command, path: &str) -> Command {
+    let key = |s: &str| format!("{path}.{s}");
+    let opt = |k: String| i18n::has(&k).then(|| i18n::tr(&k, &[]));
+    let mut cmd = cmd;
+    if let Some(about) = opt(key("about")) {
+        cmd = cmd.about(about);
+    }
+    if let Some(after) = opt(key("after_help")) {
+        cmd = cmd.after_help(after);
+    }
+    cmd = cmd.mut_args(|a| {
+        let id = a.get_id().to_string();
+        let mut a = a;
+        if let Some(help) = opt(key(&format!("arg.{id}"))) {
+            a = a.help(help);
+        }
+        if let Some(v) = opt(key(&format!("value.{id}"))) {
+            a = a.value_name(v);
+        }
+        if a.is_global_set() {
+            a = a.display_order(900); // as globais vão para o fim da lista, antes de -h/-V
+        }
+        let heading = if a.is_positional() { t!("cli.heading.arguments") } else { t!("cli.heading.options") };
+        a.help_heading(heading)
+    });
+    // -h/--help e -V/--version do próprio clap, com o texto traduzido.
+    cmd = cmd.disable_help_flag(true).arg(
+        Arg::new("help").short('h').long("help").action(ArgAction::Help).help(t!("cli.help")).help_heading(t!("cli.heading.options")).display_order(1000),
+    );
+    if cmd.get_version().is_some() {
+        cmd = cmd.disable_version_flag(true).arg(
+            Arg::new("version")
+                .short('V')
+                .long("version")
+                .action(ArgAction::Version)
+                .help(t!("cli.version"))
+                .help_heading(t!("cli.heading.options"))
+                .display_order(1001),
+        );
+    }
+    cmd = cmd
+        .subcommand_help_heading(t!("cli.heading.commands"))
+        .help_template(format!(
+            "{{before-help}}{{about-with-newline}}\n{} {{usage}}\n\n{{all-args}}{{after-help}}",
+            t!("cli.heading.usage")
+        ));
+    let subs: Vec<String> = cmd.get_subcommands().map(|s| s.get_name().to_string()).collect();
+    for name in subs {
+        let sub_path = format!("{path}.{}", name.replace('-', "_"));
+        cmd = cmd.mut_subcommand(&name, |s| localize(s, &sub_path));
+    }
+    cmd
 }
 
 async fn run(cli: Cli) -> CliResult {
@@ -395,10 +448,11 @@ async fn run(cli: Cli) -> CliResult {
         Cmd::Doctor { download } => return doctor(&data_dir, *download, cli.json).await,
         // O instalador não deve criar pasta de dados nem banco.
         Cmd::Installer { action } => return installer(action),
+        Cmd::Lang { language: None } => return show_language(&data_dir, cli.json),
         Cmd::Gui => {
             let exe = system::launch_gui()?;
             if !cli.json {
-                println!("Abrindo {}", exe.display());
+                println!("{}", t!("cli.opening", target = exe.display()));
             }
             return Ok(());
         }
@@ -439,16 +493,17 @@ async fn run(cli: Cli) -> CliResult {
                 && input.branch.is_none()
                 && input.interval_minutes.is_none()
             {
-                return Err(Fail::usage("nada para alterar (veja `sbdeath edit --help`)"));
+                return Err(Fail::usage(t!("cli.err.nothing_to_edit")));
             }
-            edit(&ctx, &repo, input, "Atualizado").await
+            edit(&ctx, &repo, input, t!("cli.done.updated")).await
         }
         Cmd::Pause { repo } => {
-            edit(&ctx, &repo, UpdateRepo { paused: Some(true), ..Default::default() }, "Pausado").await
+            edit(&ctx, &repo, UpdateRepo { paused: Some(true), ..Default::default() }, t!("cli.done.paused")).await
         }
         Cmd::Resume { repo } => {
-            edit(&ctx, &repo, UpdateRepo { paused: Some(false), ..Default::default() }, "Retomado").await
+            edit(&ctx, &repo, UpdateRepo { paused: Some(false), ..Default::default() }, t!("cli.done.resumed")).await
         }
+        Cmd::Lang { language: Some(language) } => set_language(&ctx, &language).await,
         Cmd::Sync { repos, all } => sync(&ctx, repos, all).await,
         Cmd::Remove { repo, delete_files, yes } => remove(&ctx, &repo, delete_files, yes).await,
         Cmd::Open { repo, repos, data } => open(&ctx, repo, repos, data).await,
@@ -463,7 +518,7 @@ async fn run(cli: Cli) -> CliResult {
         }
         Cmd::Activity { repo, kind, limit } => activity(&ctx, repo, kind, limit).await,
         Cmd::Config { action } => config(&ctx, action).await,
-        Cmd::Doctor { .. } | Cmd::Gui | Cmd::Installer { .. } => unreachable!(),
+        Cmd::Doctor { .. } | Cmd::Gui | Cmd::Installer { .. } | Cmd::Lang { language: None } => unreachable!(),
     }
 }
 
@@ -502,7 +557,7 @@ async fn list(ctx: &Ctx, status: Option<StatusFilter>, search: Option<String>) -
         let any = !ctx.repos().await?.is_empty();
         println!(
             "{}",
-            if any { "Nenhum repositório com esse filtro." } else { "Nenhum repositório cadastrado. Use `sbdeath add <url>`." }
+            if any { t!("cli.list.empty_filter") } else { t!("cli.list.empty") }
         );
         return Ok(());
     }
@@ -516,7 +571,7 @@ async fn list(ctx: &Ctx, status: Option<StatusFilter>, search: Option<String>) -
                 .unwrap_or_else(|| "—".into());
             vec![
                 r.name.clone(),
-                fmt::health(r).1.to_string(),
+                fmt::health(r).1,
                 r.current_branch.clone().or(r.branch.clone()).unwrap_or_else(|| "—".into()),
                 commit,
                 fmt::ago(r.last_sync),
@@ -524,7 +579,15 @@ async fn list(ctx: &Ctx, status: Option<StatusFilter>, search: Option<String>) -
             ]
         })
         .collect();
-    println!("{}", fmt::table(&["NOME", "SITUAÇÃO", "BRANCH", "ÚLTIMO COMMIT", "SINCRONIZADO", "ID"], &rows));
+    let headers = [
+        t!("cli.list.col.name"),
+        t!("cli.list.col.health"),
+        "BRANCH".into(),
+        t!("cli.list.col.last_commit"),
+        t!("cli.list.col.synced"),
+        "ID".into(),
+    ];
+    println!("{}", fmt::table(&headers, &rows));
     Ok(())
 }
 
@@ -536,64 +599,65 @@ async fn show(ctx: &Ctx, query: &str) -> CliResult {
     };
     if ctx.json {
         let mut v = repo_json(&r);
-        v["activity"] = serde_json::to_value(&events).unwrap_or_default();
+        v["activity"] = events_json(&events);
         print_json(&v);
         return Ok(());
     }
 
-    let mut pairs: Vec<(&str, String)> = vec![("ID", r.id.clone()), ("URL", r.url.clone())];
+    let mut pairs: Vec<(String, String)> = vec![("ID".into(), r.id.clone()), ("URL".into(), r.url.clone())];
     if let Some(d) = &r.description {
-        pairs.push(("Descrição", d.clone()));
+        pairs.push((t!("drawer.description"), d.clone()));
     }
     let branch = match (&r.current_branch, &r.branch) {
-        (Some(cur), Some(cfg)) if cur != cfg => format!("{cur} (configurada: {cfg})"),
-        (Some(cur), None) => format!("{cur} (padrão do remoto)"),
-        (cur, cfg) => cur.clone().or(cfg.clone()).unwrap_or_else(|| "padrão do remoto".into()),
+        (Some(cur), Some(cfg)) if cur != cfg => t!("cli.show.branch_configured", branch = cur, configured = cfg),
+        (Some(cur), None) => format!("{cur} ({})", t!("common.remote_default")),
+        (cur, cfg) => cur.clone().or(cfg.clone()).unwrap_or_else(|| t!("common.remote_default")),
     };
-    pairs.push(("Branch", branch));
-    pairs.push(("Pasta", r.path.clone()));
+    pairs.push((t!("drawer.branch"), branch));
+    pairs.push((t!("cli.show.folder"), r.path.clone()));
+    let interval = fmt::interval(r.interval_minutes);
     pairs.push((
-        "Intervalo",
-        if r.paused { format!("{} (pausado)", fmt::interval(r.interval_minutes)) } else { fmt::interval(r.interval_minutes) },
+        t!("form.interval"),
+        if r.paused { format!("{interval} ({})", t!("health.paused").to_lowercase()) } else { interval },
     ));
     if let Some(c) = &r.last_commit {
         let when = chrono::DateTime::parse_from_rfc3339(&c.date)
             .map(|d| fmt::ago(Some(d.with_timezone(&chrono::Utc))))
             .unwrap_or_else(|_| c.date.clone());
-        pairs.push(("Último commit", format!("{} {} — {}, {}", c.short_hash, fmt::truncate(&c.message, 60), c.author, when)));
+        pairs.push((t!("drawer.last_commit"), format!("{} {} — {}, {}", c.short_hash, fmt::truncate(&c.message, 60), c.author, when)));
     }
     pairs.push((
-        "Última sincronização",
-        r.last_sync.map(|d| format!("{} ({})", fmt::ago(Some(d)), fmt::local(d))).unwrap_or_else(|| "nunca".into()),
+        t!("drawer.last_sync"),
+        r.last_sync.map(|d| format!("{} ({})", fmt::ago(Some(d)), fmt::local(d))).unwrap_or_else(|| t!("time.never")),
     ));
     if !r.paused && r.status != Status::Syncing {
         let next = r.last_attempt.map(|t| t + chrono::Duration::minutes(r.interval_minutes as i64));
         let when = match next {
             Some(n) if n > chrono::Utc::now() => fmt::ago(Some(n)),
-            _ => "na próxima verificação do app".into(),
+            _ => t!("cli.show.next_check"),
         };
-        pairs.push(("Próxima (pelo app)", when));
+        pairs.push((t!("cli.show.next"), when));
     }
     pairs.push((
-        "Remoto",
+        t!("drawer.remote"),
         match r.remote_online {
-            Some(true) => "respondendo ao fetch".into(),
-            Some(false) => format!("inacessível {}", fmt::ago(r.offline_since)),
-            None => "ainda não verificado".into(),
+            Some(true) => t!("drawer.remote_ok"),
+            Some(false) => t!("drawer.remote_down", time = fmt::ago(r.offline_since)),
+            None => t!("drawer.remote_unknown"),
         },
     ));
     if let Some(e) = &r.last_error {
-        pairs.push(("Erro", git::first_line(e)));
+        pairs.push((t!("health.error"), git::first_line(e)));
     }
-    pairs.push(("Commits baixados", r.total_pulled.to_string()));
-    pairs.push(("Cadastrado em", fmt::local(r.created_at)));
+    pairs.push((t!("overview.pulled"), r.total_pulled.to_string()));
+    pairs.push((t!("drawer.added"), fmt::local(r.created_at)));
 
     println!("{}  [{}]", r.name, fmt::health(&r).1);
     println!("{}", fmt::kv(&pairs));
     if !events.is_empty() {
-        println!("\n  Atividade recente");
+        println!("\n  {}", t!("repos.recent_activity"));
         for e in events {
-            println!("    {}  {}", fmt::local(e.at), e.message);
+            println!("    {}  {}", fmt::local(e.at), e.text());
         }
     }
     Ok(())
@@ -613,7 +677,7 @@ async fn inspect(ctx: &Ctx, url: &str) -> CliResult {
     }
     print_remote(&info);
     if let Some(name) = registered {
-        println!("\n  Essa origin já está cadastrada como \"{name}\".");
+        println!("\n  {}", t!("form.already_registered", name = format!("\"{name}\"")));
     }
     if !info.reachable {
         return Err(Fail { code: 1, msg: String::new() });
@@ -624,18 +688,18 @@ async fn inspect(ctx: &Ctx, url: &str) -> CliResult {
 fn print_remote(info: &remote::RemoteInfo) {
     let title = info.full_name.clone().or(info.host.clone()).unwrap_or_else(|| info.name.clone());
     println!("{title}  [{}]", info.provider_label);
-    let mut pairs: Vec<(&str, String)> = Vec::new();
+    let mut pairs: Vec<(String, String)> = Vec::new();
     if let Some(d) = &info.description {
-        pairs.push(("Descrição", d.clone()));
+        pairs.push((t!("drawer.description"), d.clone()));
     }
     let mut tags = Vec::new();
     match info.private {
-        Some(true) => tags.push("privado".to_string()),
-        Some(false) => tags.push("público".to_string()),
+        Some(true) => tags.push(t!("remote.private").to_lowercase()),
+        Some(false) => tags.push(t!("remote.public").to_lowercase()),
         None => {}
     }
     if info.archived == Some(true) {
-        tags.push("arquivado".into());
+        tags.push(t!("remote.archived").to_lowercase());
     }
     if let Some(l) = &info.language {
         tags.push(l.clone());
@@ -644,37 +708,37 @@ fn print_remote(info: &remote::RemoteInfo) {
         tags.push(format!("★ {s}"));
     }
     if let Some(f) = info.forks {
-        tags.push(format!("{f} forks"));
+        tags.push(t!("remote.forks", count = f));
     }
     if !tags.is_empty() {
-        pairs.push(("Detalhes", tags.join(" · ")));
+        pairs.push((t!("cli.inspect.details"), tags.join(" · ")));
     }
     if let Some(u) = &info.updated_at {
         let when = chrono::DateTime::parse_from_rfc3339(u).map(|d| fmt::ago(Some(d.with_timezone(&chrono::Utc)))).unwrap_or(u.clone());
-        pairs.push(("Atualizado", when));
+        pairs.push((t!("cli.inspect.updated"), when));
     }
     if let Some(w) = &info.web_url {
-        pairs.push(("Página", w.clone()));
+        pairs.push((t!("cli.inspect.page"), w.clone()));
     }
     if info.reachable {
         let n = info.branches.len();
-        let mut b = format!("{n} no remoto");
+        let mut b = t!("cli.inspect.on_remote", count = n);
         if let Some(d) = &info.default_branch {
-            b.push_str(&format!(" · padrão: {d}"));
+            b.push_str(&format!(" · {}", t!("remote.default_branch", branch = d)));
         }
         if n == 0 {
-            b.push_str(" · repositório vazio");
+            b.push_str(&format!(" · {}", t!("remote.empty")));
         }
-        pairs.push(("Branches", b));
+        pairs.push(("Branches".into(), b));
         if n > 0 {
             let mut shown: Vec<&str> = info.branches.iter().take(15).map(String::as_str).collect();
             if n > 15 {
                 shown.push("…");
             }
-            pairs.push(("", shown.join(", ")));
+            pairs.push((String::new(), shown.join(", ")));
         }
     } else {
-        pairs.push(("Acesso", info.error.clone().unwrap_or_else(|| "erro desconhecido".into())));
+        pairs.push((t!("cli.inspect.access"), info.error.clone().unwrap_or_else(|| t!("common.unknown_error"))));
     }
     println!("{}", fmt::kv(&pairs));
 }
@@ -687,7 +751,7 @@ async fn add(ctx: &Ctx, mut input: CreateRepo, no_sync: bool) -> CliResult {
     // Como na interface: consulta a origin para sugerir nome e descrição.
     if input.name.is_none() || input.description.is_none() {
         if !ctx.json {
-            println!("Consultando {url}…");
+            println!("{}", t!("cli.add.inspecting", url = url));
         }
         let info = remote::inspect(&url).await;
         if input.name.is_none() {
@@ -697,22 +761,20 @@ async fn add(ctx: &Ctx, mut input: CreateRepo, no_sync: bool) -> CliResult {
             input.description = info.description.clone();
         }
         if !info.reachable && !ctx.json {
-            println!(
-                "Aviso: o remoto não respondeu ({}). O repositório será cadastrado mesmo assim.",
-                info.error.as_deref().unwrap_or("erro desconhecido")
-            );
+            let error = info.error.clone().unwrap_or_else(|| t!("common.unknown_error"));
+            println!("{}", t!("cli.add.unreachable", error = error));
         }
     }
 
     let repo = service::create_repo(&ctx.db, ctx.default_repos_dir.clone(), input).await?;
     if !ctx.json {
-        println!("✓ Cadastrado: {} → {}", repo.name, repo.path);
+        println!("✓ {}", t!("cli.add.done", name = repo.name, path = repo.path));
     }
     if no_sync {
         if ctx.json {
             print_json(&repo_json(&repo));
         } else {
-            println!("O clone será feito pelo app ou com `sbdeath sync {}`.", fmt::short_id(&repo.id));
+            println!("{}", t!("cli.add.no_sync", id = fmt::short_id(&repo.id)));
         }
         return Ok(());
     }
@@ -720,7 +782,7 @@ async fn add(ctx: &Ctx, mut input: CreateRepo, no_sync: bool) -> CliResult {
     finish_syncs(ctx, results)
 }
 
-async fn edit(ctx: &Ctx, query: &str, input: UpdateRepo, verb: &str) -> CliResult {
+async fn edit(ctx: &Ctx, query: &str, input: UpdateRepo, verb: String) -> CliResult {
     let r = ctx.find(query).await?;
     let updated = service::update_repo(&ctx.db, r.id, input).await?;
     if ctx.json {
@@ -735,19 +797,19 @@ async fn remove(ctx: &Ctx, query: &str, delete_files: bool, yes: bool) -> CliRes
     let r = ctx.find(query).await?;
     if !yes {
         if !std::io::stdin().is_terminal() {
-            return Err(Fail::usage("confirme com --yes para remover sem perguntar"));
+            return Err(Fail::usage(t!("cli.remove.need_yes")));
         }
         let what = if delete_files {
-            format!("Remover \"{}\" e APAGAR a pasta {}? [s/N] ", r.name, r.path)
+            t!("cli.remove.ask_delete", name = r.name, path = r.path)
         } else {
-            format!("Remover \"{}\" do SaveBeforeDeath? A pasta {} será mantida. [s/N] ", r.name, r.path)
+            t!("cli.remove.ask_keep", name = r.name, path = r.path)
         };
-        print!("{what}");
+        print!("{what} ");
         let _ = std::io::stdout().flush();
         let mut answer = String::new();
         std::io::stdin().read_line(&mut answer).map_err(|e| e.to_string())?;
         if !matches!(answer.trim().to_lowercase().as_str(), "s" | "sim" | "y" | "yes") {
-            println!("Cancelado.");
+            println!("{}", t!("cli.remove.cancelled"));
             return Ok(());
         }
     }
@@ -756,12 +818,12 @@ async fn remove(ctx: &Ctx, query: &str, delete_files: bool, yes: bool) -> CliRes
         print_json(&json!({ "removed": repo_json(&removed), "files_deleted": files_deleted }));
         return Ok(());
     }
-    println!("✓ Removido: {}", removed.name);
+    println!("✓ {}", t!("cli.remove.done", name = removed.name));
     if delete_files {
         if files_deleted {
-            println!("  Pasta apagada: {}", removed.path);
+            println!("  {}", t!("cli.remove.folder_deleted", path = removed.path));
         } else {
-            println!("  A pasta não foi apagada (não existe ou não é um repositório git): {}", removed.path);
+            println!("  {}", t!("cli.remove.folder_kept", path = removed.path));
         }
     }
     Ok(())
@@ -776,7 +838,7 @@ async fn open(ctx: &Ctx, repo: Option<String>, repos: bool, data: bool) -> CliRe
         PathBuf::from(ctx.find(repo.as_deref().unwrap_or_default()).await?.path)
     };
     if !path.exists() {
-        return Err(format!("A pasta ainda não existe: {}", path.display()).into());
+        return Err(t!("cli.err.folder_missing", path = path.display()).into());
     }
     system::open(&path.display().to_string())?;
     if ctx.json {
@@ -793,18 +855,24 @@ async fn activity(ctx: &Ctx, repo: Option<String>, kind: Option<KindFilter>, lim
     let kind = kind.map(EventKind::from);
     let events = ctx.db.call(move |c| db::query_activity(c, repo_id.as_deref(), kind, limit.max(1))).await?;
     if ctx.json {
-        print_json(&events);
+        print_json(&events_json(&events));
         return Ok(());
     }
     if events.is_empty() {
-        println!("Nenhuma atividade ainda.");
+        println!("{}", t!("activity.empty"));
         return Ok(());
     }
     let rows: Vec<Vec<String>> = events
         .iter()
-        .map(|e| vec![fmt::local(e.at), e.kind.as_str().to_string(), e.repo_name.clone(), fmt::truncate(&e.message, 80)])
+        .map(|e| vec![fmt::local(e.at), e.kind.as_str().to_string(), e.repo_name.clone(), fmt::truncate(&e.text(), 80)])
         .collect();
-    println!("{}", fmt::table(&["QUANDO", "TIPO", "REPOSITÓRIO", "MENSAGEM"], &rows));
+    let headers = [
+        t!("cli.activity.col.when"),
+        t!("cli.activity.col.kind"),
+        t!("cli.activity.col.repo"),
+        t!("cli.activity.col.message"),
+    ];
+    println!("{}", fmt::table(&headers, &rows));
     Ok(())
 }
 
@@ -826,7 +894,7 @@ async fn sync(ctx: &Ctx, queries: Vec<String>, all: bool) -> CliResult {
     let targets: Vec<Repo> = if all {
         repos.into_iter().filter(|r| !r.paused).collect()
     } else if queries.is_empty() {
-        return Err(Fail::usage("informe os repositórios ou use --all"));
+        return Err(Fail::usage(t!("cli.sync.need_repos")));
     } else {
         let mut out: Vec<Repo> = Vec::new();
         for q in &queries {
@@ -839,7 +907,7 @@ async fn sync(ctx: &Ctx, queries: Vec<String>, all: bool) -> CliResult {
     };
     if targets.is_empty() {
         if !ctx.json {
-            println!("Nada para sincronizar.");
+            println!("{}", t!("cli.sync.nothing"));
         } else {
             print_json(&Vec::<Value>::new());
         }
@@ -871,8 +939,8 @@ async fn run_syncs(ctx: &Ctx, repos: Vec<Repo>) -> Vec<SyncResult> {
                 Err(e) => return SyncResult::Failed(repo, e),
             };
             if !quiet {
-                let what = if claimed.last_commit.is_none() { "clonando" } else { "sincronizando" };
-                println!("→ {}: {what}…", repo.name);
+                let what = if claimed.last_commit.is_none() { t!("cli.sync.cloning") } else { t!("cli.sync.syncing") };
+                println!("→ {}: {what}", repo.name);
             }
             match service::run_claimed_sync(&db, claimed, &owner).await {
                 Ok(Some((after, event))) => SyncResult::Done { after, event },
@@ -897,18 +965,23 @@ fn describe(result: &SyncResult) -> String {
         SyncResult::Done { after, event } => match after.status {
             Status::Ok => {
                 // Mesmo texto que aparece na atividade da interface.
-                let what = event.as_ref().map(|e| e.message.clone()).unwrap_or_else(|| "já estava atualizado".into());
+                let what = event.as_ref().map(|e| e.text()).unwrap_or_else(|| t!("cli.sync.up_to_date"));
                 format!("✓ {}: {what}", after.name)
             }
             Status::Offline => format!(
-                "✗ {}: offline — {}",
+                "✗ {}: {}",
                 after.name,
-                git::first_line(after.last_error.as_deref().unwrap_or("remoto inacessível"))
+                t!("event.offline", detail = git::first_line(after.last_error.as_deref().unwrap_or_default()))
             ),
-            _ => format!("✗ {}: erro — {}", after.name, git::first_line(after.last_error.as_deref().unwrap_or("falha desconhecida"))),
+            _ => format!(
+                "✗ {}: {} — {}",
+                after.name,
+                t!("health.error").to_lowercase(),
+                git::first_line(after.last_error.as_deref().unwrap_or_default())
+            ),
         },
-        SyncResult::Busy(r) => format!("⋯ {}: já está sendo sincronizado por outro processo (o app?)", r.name),
-        SyncResult::Gone(r) => format!("✗ {}: foi removido durante a sincronização", r.name),
+        SyncResult::Busy(r) => format!("⋯ {}: {}", r.name, t!("cli.sync.busy")),
+        SyncResult::Gone(r) => format!("✗ {}: {}", r.name, t!("cli.sync.gone")),
         SyncResult::Failed(r, e) => format!("✗ {}: {e}", r.name),
     }
 }
@@ -928,7 +1001,7 @@ fn finish_syncs(ctx: &Ctx, results: Vec<SyncResult>) -> CliResult {
                     "result": after.status.as_str(),
                     "pulled": after.last_pulled,
                     "cloned": event.as_ref().is_some_and(|e| matches!(e.kind, EventKind::Clone)),
-                    "message": event.as_ref().map(|e| &e.message),
+                    "message": event.as_ref().map(|e| e.text()),
                     "error": after.last_error,
                     "repo": repo_json(after),
                 }),
@@ -955,7 +1028,7 @@ async fn config(ctx: &Ctx, action: Option<ConfigCmd>) -> CliResult {
             match key {
                 ConfigKey::ReposDir => {
                     if value.trim().is_empty() {
-                        return Err(Fail::usage("para voltar ao padrão use `sbdeath config reset repos-dir`"));
+                        return Err(Fail::usage(t!("cli.config.use_reset")));
                     }
                     let abs = std::path::absolute(value.trim()).map_err(|e| e.to_string())?;
                     service::set_repos_dir(&ctx.db, &abs.display().to_string()).await?;
@@ -989,25 +1062,88 @@ async fn show_config(ctx: &Ctx) -> CliResult {
             "close_to_tray": settings.close_to_tray,
             "autostart": autostart,
             "auto_update": settings.auto_update,
+            "language": settings.language,
             "data_dir": ctx.data_dir,
             "db_path": ctx.db.path,
         }));
         return Ok(());
     }
-    let yes_no = |b: bool| if b { "sim" } else { "não" }.to_string();
-    let default = if settings.repos_dir.is_none() { " (padrão)" } else { "" };
+    let yes_no = |b: bool| if b { t!("common.yes") } else { t!("common.no") };
+    let default = if settings.repos_dir.is_none() { format!(" ({})", t!("common.default")) } else { String::new() };
     println!(
         "{}",
         fmt::kv(&[
-            ("repos-dir", format!("{}{default}", repos_dir.display())),
-            ("close-to-tray", yes_no(settings.close_to_tray)),
-            ("autostart", autostart.map(yes_no).unwrap_or_else(|| "desconhecido".into())),
-            ("auto-update", yes_no(settings.auto_update)),
-            ("Pasta de dados", ctx.data_dir.display().to_string()),
-            ("Banco de dados", ctx.db.path.display().to_string()),
+            ("repos-dir".to_string(), format!("{}{default}", repos_dir.display())),
+            ("close-to-tray".into(), yes_no(settings.close_to_tray)),
+            ("autostart".into(), autostart.map(yes_no).unwrap_or_else(|| t!("common.unknown"))),
+            ("auto-update".into(), yes_no(settings.auto_update)),
+            ("lang".into(), language_label(settings.language.as_deref())),
+            (t!("cli.config.data_dir"), ctx.data_dir.display().to_string()),
+            (t!("cli.config.db"), ctx.db.path.display().to_string()),
         ])
     );
     Ok(())
+}
+
+// ───────────────────────── idioma ─────────────────────────
+
+/// "English (en)" ou "automático: English (en)".
+fn language_label(preference: Option<&str>) -> String {
+    let l = i18n::resolve(preference);
+    let name = format!("{} ({})", l.name, l.code);
+    match preference {
+        Some(_) => name,
+        None => t!("cli.lang.auto_label", language = name),
+    }
+}
+
+/// `sbdeath lang`: o idioma atual e os disponíveis. Não cria o banco.
+fn show_language(data_dir: &std::path::Path, json_out: bool) -> CliResult {
+    let preference = db::read_language(data_dir);
+    let current = i18n::resolve(preference.as_deref());
+    if json_out {
+        print_json(&json!({
+            "language": current.code,
+            "preference": preference.as_deref().unwrap_or(i18n::AUTO),
+            "available": i18n::LANGUAGES.iter().map(|l| json!({ "code": l.code, "name": l.name })).collect::<Vec<_>>(),
+        }));
+        return Ok(());
+    }
+    println!("{}", t!("cli.lang.current", language = language_label(preference.as_deref())));
+    println!("\n{}", t!("cli.lang.available"));
+    let mut rows = vec![vec![i18n::AUTO.to_string(), t!("cli.lang.auto_desc", language = i18n::system_language().name)]];
+    rows.extend(i18n::LANGUAGES.iter().map(|l| vec![l.code.to_string(), l.name.to_string()]));
+    for line in fmt::table(&["", ""], &rows).lines().skip(1) {
+        println!("  {line}");
+    }
+    println!("\n{}", t!("cli.lang.hint"));
+    Ok(())
+}
+
+/// `sbdeath lang <idioma>`: grava no banco (o app aberto troca junto).
+async fn set_language(ctx: &Ctx, value: &str) -> CliResult {
+    let code = i18n::parse_preference(value).map_err(Fail::usage)?;
+    service::set_language(&ctx.db, code).await?;
+    if ctx.json {
+        print_json(&json!({ "language": i18n::current().code, "preference": code.unwrap_or(i18n::AUTO) }));
+    } else {
+        println!("✓ {}", t!("cli.lang.changed", language = language_label(code)));
+    }
+    Ok(())
+}
+
+/// Eventos em JSON, com `text` (no idioma atual) além dos campos gravados.
+fn events_json(events: &[sbd_core::store::Event]) -> Value {
+    Value::Array(
+        events
+            .iter()
+            .map(|e| {
+                let mut v = serde_json::to_value(e).unwrap_or(Value::Null);
+                v["text"] = json!(e.text());
+                v
+            })
+            .collect(),
+    )
 }
 
 // ───────────────────────── doctor ─────────────────────────
@@ -1016,7 +1152,7 @@ async fn doctor(data_dir: &std::path::Path, download: bool, json_out: bool) -> C
     if download {
         system::open(git::DOWNLOAD_URL)?;
         if !json_out {
-            println!("Abrindo {}", git::DOWNLOAD_URL);
+            println!("{}", t!("cli.opening", target = git::DOWNLOAD_URL));
         }
     }
     let git_version = git::check().await;
@@ -1050,34 +1186,40 @@ async fn doctor(data_dir: &std::path::Path, download: bool, json_out: bool) -> C
             "{}",
             fmt::kv(&[
                 (
-                    "Git",
+                    "Git".to_string(),
                     match &git_version {
                         Some(v) => format!("{} {v}", ok(true)),
-                        None => format!("{} não encontrado — baixe em {} (ou `sbdeath doctor --download`)", ok(false), git::DOWNLOAD_URL),
+                        None => format!("{} {}", ok(false), t!("cli.doctor.no_git", url = git::DOWNLOAD_URL)),
                     }
                 ),
-                ("Pasta de dados", format!("{} {}", ok(data_dir.exists()), data_dir.display())),
+                (t!("cli.config.data_dir"), format!("{} {}", ok(data_dir.exists()), data_dir.display())),
                 (
-                    "Banco de dados",
+                    t!("cli.config.db"),
                     match &db {
-                        Ok(db) => format!("{} {} ({} repositórios)", ok(true), db.path.display(), repo_count.unwrap_or(0)),
+                        Ok(db) => format!(
+                            "{} {} ({})",
+                            ok(true),
+                            db.path.display(),
+                            t!("cli.doctor.repos", count = repo_count.unwrap_or(0))
+                        ),
                         Err(e) => format!("{} {e}", ok(false)),
                     }
                 ),
                 (
-                    "Pasta dos repositórios",
+                    t!("settings.repos_dir"),
                     repos_dir
                         .map(|d| {
-                            let note = if d.exists() { "" } else { " (será criada no primeiro clone)" };
+                            let note = if d.exists() { String::new() } else { format!(" ({})", t!("cli.doctor.created_on_clone")) };
                             format!("{} {}{note}", ok(true), d.display())
                         })
                         .unwrap_or_else(|| "—".into())
                 ),
                 (
-                    "App desktop",
+                    t!("cli.doctor.app"),
                     gui.map(|p| format!("{} {}", ok(true), p.display()))
-                        .unwrap_or_else(|| format!("{} não encontrado ao lado do sbdeath", ok(false)))
+                        .unwrap_or_else(|| format!("{} {}", ok(false), t!("cli.doctor.app_missing")))
                 ),
+                ("lang".to_string(), i18n::current().code.to_string()),
             ])
         );
     }
@@ -1096,7 +1238,7 @@ async fn doctor(data_dir: &std::path::Path, download: bool, json_out: bool) -> C
 fn installer(action: &InstallerCmd) -> CliResult {
     let here = || -> Result<PathBuf, Fail> {
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-        Ok(exe.parent().ok_or("pasta do executável desconhecida")?.to_path_buf())
+        Ok(exe.parent().ok_or_else(|| t!("cli.err.exe_dir"))?.to_path_buf())
     };
     let (dir, add) = match action {
         InstallerCmd::PathAdd { dir } => (dir.clone().map_or_else(here, Ok)?, true),
@@ -1104,12 +1246,13 @@ fn installer(action: &InstallerCmd) -> CliResult {
     };
     let dir = dir.display().to_string();
     let changed = if add { winpath::add(&dir)? } else { winpath::remove(&dir)? };
-    println!("{} {dir}", match (add, changed) {
-        (true, true) => "PATH: adicionado",
-        (true, false) => "PATH: já continha",
-        (false, true) => "PATH: removido",
-        (false, false) => "PATH: não continha",
-    });
+    let what = match (add, changed) {
+        (true, true) => t!("cli.installer.added"),
+        (true, false) => t!("cli.installer.already"),
+        (false, true) => t!("cli.installer.removed"),
+        (false, false) => t!("cli.installer.absent"),
+    };
+    println!("PATH: {what} {dir}");
     Ok(())
 }
 

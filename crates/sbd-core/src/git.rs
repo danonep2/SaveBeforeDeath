@@ -51,15 +51,15 @@ async fn git_timeout(args: &[&str], cwd: Option<&Path>, limit: Duration) -> Resu
 
     let out = tokio::time::timeout(limit, cmd.output())
         .await
-        .map_err(|_| format!("git excedeu o tempo limite ({} s)", limit.as_secs()))?
-        .map_err(|e| format!("falha ao executar git: {e}"))?;
+        .map_err(|_| crate::t!("git.timeout", seconds = limit.as_secs()))?
+        .map_err(|e| crate::t!("git.spawn_failed", error = e))?;
 
     let stdout = String::from_utf8_lossy(&out.stdout).trim().to_string();
     let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
     if out.status.success() {
         Ok(stdout)
     } else if stderr.is_empty() {
-        Err(if stdout.is_empty() { format!("git saiu com {}", out.status) } else { stdout })
+        Err(if stdout.is_empty() { crate::t!("git.exit_status", status = out.status) } else { stdout })
     } else {
         Err(stderr)
     }
@@ -165,10 +165,7 @@ pub async fn sync(repo: &Repo) -> Result<SyncOutcome, SyncError> {
 async fn clone(repo: &Repo, path: &Path) -> Result<SyncOutcome, SyncError> {
     let non_empty = std::fs::read_dir(path).map(|mut d| d.next().is_some()).unwrap_or(false);
     if non_empty {
-        return Err(SyncError::Failed(format!(
-            "A pasta {} já existe e não é um repositório git",
-            path.display()
-        )));
+        return Err(SyncError::Failed(crate::t!("git.folder_not_repo", path = path.display())));
     }
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|e| SyncError::Failed(e.to_string()))?;
@@ -227,7 +224,7 @@ async fn update(repo: &Repo, path: &Path) -> Result<SyncOutcome, SyncError> {
         return Ok(SyncOutcome { cloned: false, pulled: 0, commit: last_commit(path).await, branch });
     };
     if git(&["rev-parse", "--verify", "--quiet", &target], Some(path)).await.is_err() {
-        return Err(SyncError::Failed(format!("A branch remota {target} não existe mais")));
+        return Err(SyncError::Failed(crate::t!("git.branch_gone", branch = target)));
     }
 
     // 4) fast-forward
@@ -315,6 +312,9 @@ pub async fn force_remove(path: &Path) -> bool {
 
 /// Linha mais útil da saída do git: prefere `fatal:`/`error:` à primeira linha.
 pub fn first_line(s: &str) -> String {
+    if s.trim().is_empty() {
+        return crate::t!("common.unknown_error");
+    }
     let lines: Vec<&str> = s.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
     lines
         .iter()
@@ -322,7 +322,7 @@ pub fn first_line(s: &str) -> String {
         .or_else(|| lines.iter().find(|l| !l.starts_with("Cloning into")))
         .or(lines.first())
         .copied()
-        .unwrap_or("erro desconhecido")
+        .unwrap_or_default()
         .chars()
         .take(200)
         .collect()

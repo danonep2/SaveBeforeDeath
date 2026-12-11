@@ -6,7 +6,7 @@ use std::{
     process::{Command, Stdio},
 };
 
-use sbd_core::autostart;
+use sbd_core::{autostart, t};
 
 /// Abre uma pasta no gerenciador de arquivos ou uma URL no navegador.
 pub fn open(target: &str) -> Result<(), String> {
@@ -30,7 +30,7 @@ pub fn open(target: &str) -> Result<(), String> {
     };
     // O explorer.exe devolve código 1 mesmo quando dá certo: não esperar o resultado.
     cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
-    cmd.spawn().map(|_| ()).map_err(|e| format!("não foi possível abrir {target}: {e}"))
+    cmd.spawn().map(|_| ()).map_err(|e| t!("cli.err.open_failed", target = target, error = e))
 }
 
 /// O executável do app desktop, instalado ao lado do `sbdeath`.
@@ -47,7 +47,7 @@ pub fn gui_exe() -> Option<PathBuf> {
 
 /// Abre o app desktop (se já estiver aberto, ele só vem para a frente).
 pub fn launch_gui() -> Result<PathBuf, String> {
-    let exe = gui_exe().ok_or("app SaveBeforeDeath não encontrado ao lado do sbdeath")?;
+    let exe = gui_exe().ok_or_else(|| t!("cli.doctor.app_missing"))?;
     let mut cmd = Command::new(&exe);
     cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
     #[cfg(unix)]
@@ -56,18 +56,18 @@ pub fn launch_gui() -> Result<PathBuf, String> {
         // Grupo próprio: fechar o terminal não fecha o app.
         cmd.process_group(0);
     }
-    cmd.spawn().map_err(|e| format!("não foi possível abrir {}: {e}", exe.display()))?;
+    cmd.spawn().map_err(|e| t!("cli.err.open_failed", target = exe.display(), error = e))?;
     Ok(exe)
 }
 
 /// Inicialização automática do app (não do CLI): a mesma entrada que o app
 /// grava em Configurações, apontando para o executável do app ao lado do sbdeath.
 pub fn autostart_enabled() -> Result<bool, String> {
-    let exe = gui_exe().ok_or("app SaveBeforeDeath não encontrado ao lado do sbdeath")?;
+    let exe = gui_exe().ok_or_else(|| t!("cli.doctor.app_missing"))?;
     Ok(autostart::enabled(&exe))
 }
 
 pub fn set_autostart(on: bool) -> Result<(), String> {
-    let exe = gui_exe().ok_or("app SaveBeforeDeath não encontrado ao lado do sbdeath; abra o app e altere por lá")?;
+    let exe = gui_exe().ok_or_else(|| t!("cli.err.autostart_no_app"))?;
     autostart::set(&exe, on)
 }

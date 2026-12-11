@@ -11,7 +11,7 @@ mod update;
 mod views;
 
 // O núcleo (banco, git, regras) é compartilhado com o CLI `sbdeath`.
-use sbd_core::{remote, store};
+use sbd_core::{i18n, remote, store, t};
 
 use chrono::{DateTime, Utc};
 use nsh_core::desktop::WindowAttributes;
@@ -65,7 +65,11 @@ pub struct Info {
     pub close_to_tray: bool,
     pub autostart: bool,
     pub auto_update: bool,
+    /// Idioma escolhido (`None` = o do sistema).
+    pub language: Option<String>,
     pub git_version: String,
+    /// A última verificação não achou o git.
+    pub git_missing: bool,
 }
 
 /// Todo o estado da interface: signals são `Copy`, então o `Ui` também.
@@ -92,6 +96,8 @@ pub struct Ui {
     pub update_phase: Signal<update::Phase>,
     /// "Verificar agora" em andamento (Configurações).
     pub update_checking: Signal<bool>,
+    /// Código do idioma em uso: a janela é refeita quando ele muda.
+    pub lang: Signal<&'static str>,
 }
 
 impl Ui {
@@ -120,10 +126,22 @@ impl Ui {
         });
     }
 
+    /// Troca o idioma (`None` = o do sistema): aplica já e grava no banco.
+    pub fn set_language(&self, code: Option<&'static str>) {
+        let lang = i18n::apply(code);
+        self.info.update(|i| i.language = code.map(str::to_string));
+        self.lang.set(lang.code);
+        run_bg(sync::set_language(sync::shared(), code));
+        self.toast(t!("toast.saved"), false);
+    }
+
     /// Procura o git e atualiza o bloqueio. `manual`: o usuário clicou em "Verificar novamente".
     pub fn check_git(&self, manual: bool) {
         let ui = *self;
-        if ui.git.get_untracked() == GitState::Checking && !manual && !ui.info.with_untracked(|i| i.git_version.is_empty()) {
+        if ui.git.get_untracked() == GitState::Checking
+            && !manual
+            && !ui.info.with_untracked(|i| i.git_version.is_empty() && !i.git_missing)
+        {
             return;
         }
         ui.git.set(GitState::Checking);
@@ -131,17 +149,23 @@ impl Ui {
             let found = background(sync::check_git()).await.ok().flatten();
             match found {
                 Some(v) => {
-                    ui.info.update(|i| i.git_version = v);
+                    ui.info.update(|i| {
+                        i.git_version = v;
+                        i.git_missing = false;
+                    });
                     ui.git.set(GitState::Found);
                     ui.git_retry_failed.set(false);
                     if manual {
-                        ui.toast("Git encontrado. Tudo pronto!", false);
+                        ui.toast(t!("toast.git_found"), false);
                     }
                     // O agendador volta a rodar sozinho; sincroniza já o que venceu.
                     run_bg(sync::sync_all(sync::shared()));
                 }
                 None => {
-                    ui.info.update(|i| i.git_version = "git não encontrado".into());
+                    ui.info.update(|i| {
+                        i.git_version.clear();
+                        i.git_missing = true;
+                    });
                     ui.git.set(GitState::Missing);
                     ui.git_retry_failed.set(manual);
                 }
@@ -166,14 +190,14 @@ impl Ui {
             match result {
                 Ok(Some(u)) => {
                     if manual {
-                        ui.toast(format!("Atualização disponível: v{}", u.version), false);
+                        ui.toast(t!("toast.update_available", version = u.version), false);
                     }
                     ui.update.set(Some(u));
                 }
                 Ok(None) => {
                     ui.update.set(None);
                     if manual {
-                        ui.toast(format!("Você já está na versão mais recente (v{})", update::CURRENT), false);
+                        ui.toast(t!("toast.up_to_date", version = update::CURRENT), false);
                     }
                 }
                 Err(e) => {
@@ -228,7 +252,13 @@ impl Ui {
         info.data_dir = st.data_dir.display().to_string();
         info.close_to_tray = snap.settings.close_to_tray;
         info.auto_update = snap.settings.auto_update;
+        // O idioma pode ter sido trocado pelo CLI (`sbdeath lang`).
+        let lang = i18n::apply(snap.settings.language.as_deref());
+        info.language = snap.settings.language;
         self.info.set(info);
+        if self.lang.get_untracked() != lang.code {
+            self.lang.set(lang.code);
+        }
     }
 }
 
@@ -260,7 +290,7 @@ pub fn run_bg(fut: impl std::future::Future<Output = ()> + Send + 'static) {
 pub fn command<T: Send + 'static>(
     ui: Ui,
     fut: impl std::future::Future<Output = Result<T, String>> + Send + 'static,
-    ok: Option<&'static str>,
+    ok: Option<String>,
     after: impl FnOnce(T) + 'static,
 ) {
     spawn_root(async move {
@@ -312,7 +342,7 @@ fn show_main() {
 fn open_release_page(ui: Ui, url: String) {
     spawn_root(async move {
         if !open_url(url.clone()).await {
-            ui.toast(format!("Baixe a nova versão em {url}"), false);
+            ui.toast(t!("toast.download_at", url = url), false);
         }
     });
 }
@@ -322,15 +352,15 @@ fn tooltip(repos: &[Repo]) -> String {
     let offline = repos.iter().filter(|r| r.remote_online == Some(false)).count();
     let errors = repos.iter().filter(|r| r.status == Status::Error).count();
     let syncing = repos.iter().filter(|r| r.status == Status::Syncing).count();
-    let mut tip = format!("SaveBeforeDeath — {total} repositório(s)");
+    let mut tip = format!("SaveBeforeDeath — {}", t!("tray.repos", count = total));
     if syncing > 0 {
-        tip.push_str(&format!("\nSincronizando {syncing}…"));
+        tip.push_str(&format!("\n{}", t!("sidebar.syncing", count = syncing)));
     }
     if offline > 0 {
-        tip.push_str(&format!("\n{offline} offline"));
+        tip.push_str(&format!("\n{}", t!("tray.offline", count = offline)));
     }
     if errors > 0 {
-        tip.push_str(&format!("\n{errors} com erro"));
+        tip.push_str(&format!("\n{}", t!("tray.errors", count = errors)));
     }
     tip
 }
@@ -359,6 +389,7 @@ pub fn App() -> impl IntoElement {
         update: signal(None),
         update_phase: signal(update::Phase::Idle),
         update_checking: signal(false),
+        lang: signal(i18n::current().code),
     };
     if let Some(snap) = st.snapshot_now() {
         ui.reload(snap, &st);
@@ -408,16 +439,17 @@ pub fn App() -> impl IntoElement {
     // Bandeja: o tooltip segue os repositórios.
     effect(move || {
         let st = sync::shared();
+        let _ = ui.lang.get(); // refaz o menu ao trocar de idioma
         let mut menu = vec![
-            MenuItem::new("Abrir SaveBeforeDeath").on_select(show_main),
-            MenuItem::new("Sincronizar tudo agora").on_select(move || run_bg(sync::sync_all(st.clone()))),
+            MenuItem::new(t!("tray.open")).on_select(show_main),
+            MenuItem::new(t!("tray.sync_all")).on_select(move || run_bg(sync::sync_all(st.clone()))),
         ];
         if let Some(u) = ui.update.get() {
             menu.push(MenuItem::separator());
-            menu.push(MenuItem::new(format!("Atualizar para v{}", u.version)).on_select(move || ui.apply_update()));
+            menu.push(MenuItem::new(t!("update.update_to", version = u.version)).on_select(move || ui.apply_update()));
         }
         menu.push(MenuItem::separator());
-        menu.push(MenuItem::new("Sair").on_select(quit));
+        menu.push(MenuItem::new(t!("tray.quit")).on_select(quit));
         set_tray(
             tray()
                 .tooltip(ui.repos.with(|r| tooltip(r)))
@@ -454,6 +486,10 @@ pub fn App() -> impl IntoElement {
                 }
             });
             MAIN.with(|m| *m.borrow_mut() = Some(w));
-            views::shell(ui)
+            // Trocar o idioma refaz a janela inteira (o estado fica nos signals do `Ui`).
+            view().flex_1().child(dynamic(move || {
+                let _ = ui.lang.get();
+                views::shell(ui).into_element()
+            }))
         })
 }

@@ -68,15 +68,21 @@ pub fn parse(url: &str) -> Parsed {
     Parsed { host: None, path: clean(url) }
 }
 
-pub fn provider_for(host: Option<&str>) -> (&'static str, &'static str) {
-    match host {
-        None => ("local", "Repositório local"),
+/// Plataforma de um host: (id estável, nome para mostrar no idioma atual).
+pub fn provider_for(host: Option<&str>) -> (&'static str, String) {
+    let (id, label) = match host {
+        None => ("local", ""),
         Some(h) if h == "github.com" || h.ends_with(".github.com") || h.contains("github") => ("github", "GitHub"),
         Some(h) if h.contains("gitlab") => ("gitlab", "GitLab"),
         Some(h) if h.contains("bitbucket") => ("bitbucket", "Bitbucket"),
         Some(h) if h == "codeberg.org" || h.contains("gitea") || h.contains("forgejo") => ("gitea", "Gitea / Codeberg"),
         Some(h) if h.contains("dev.azure.com") || h.contains("visualstudio.com") => ("azure", "Azure DevOps"),
-        Some(_) => ("git", "Servidor Git"),
+        Some(_) => ("git", ""),
+    };
+    match id {
+        "local" => (id, crate::t!("provider.local")),
+        "git" => (id, crate::t!("provider.git")),
+        _ => (id, label.to_string()),
     }
 }
 
@@ -85,7 +91,7 @@ pub async fn inspect(url: &str) -> RemoteInfo {
     let (provider, label) = provider_for(parsed.host.as_deref());
     let mut info = RemoteInfo {
         provider: provider.into(),
-        provider_label: label.into(),
+        provider_label: label,
         host: parsed.host.clone(),
         full_name: parsed.path.clone().filter(|_| parsed.host.is_some()),
         name: crate::store::name_from_url(url),
@@ -109,17 +115,17 @@ pub async fn inspect(url: &str) -> RemoteInfo {
     info
 }
 
-/// Traduz os erros mais comuns do git para uma dica em português.
+/// Traduz os erros mais comuns do git numa dica, no idioma atual.
 fn explain(err: &str) -> String {
     let e = err.to_lowercase();
     let hint = if e.contains("cannot prompt") || e.contains("terminal prompts disabled") || e.contains("authentication failed") {
-        "Requer autenticação (repositório privado ou inexistente). Configure as credenciais no Git — ex.: faça um git clone uma vez pelo terminal."
+        crate::t!("remote.hint_auth")
     } else if e.contains("could not read from remote") || e.contains("permission denied (publickey)") || e.contains("host key verification") {
-        "Sem acesso via SSH. Verifique se sua chave SSH está configurada para esse host, ou use a URL HTTPS."
+        crate::t!("remote.hint_ssh")
     } else if e.contains("not found") || e.contains("does not appear to be a git repository") || e.contains("does not exist") {
-        "Repositório não encontrado."
+        crate::t!("remote.hint_not_found")
     } else if e.contains("could not resolve host") || e.contains("unable to access") || e.contains("timed out") {
-        "Não foi possível conectar ao servidor (sem internet ou host inválido)."
+        crate::t!("remote.hint_network")
     } else {
         return err.to_string();
     };
