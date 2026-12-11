@@ -1,22 +1,22 @@
 ## SaveBeforeDeath 1.0
 
-Primeira versão estável. A interface foi reescrita com o [Native Shell](https://nsh.dev/): agora é um app **nativo do Windows**, sem WebView2, rodando em **um único processo** e usando cerca de **60 MB de memória** (antes eram 7 processos e cerca de 300 MB).
+First stable version. The interface was rewritten with [Native Shell](https://nsh.dev/): it is now a **native Windows** app, with no WebView2, running in **a single process** and using about **60 MB of memory** (before it was 7 processes and about 300 MB).
 
 ### Downloads
 
-- **`SaveBeforeDeath-<versão>-setup.exe`**: instalador. Instala só para o seu usuário (sem pedir administrador) em `%LOCALAPPDATA%\Programs\SaveBeforeDeath`.
-- **`SaveBeforeDeath-<versão>-portable.zip`**: versão portátil; descompacte e rode `SaveBeforeDeath.exe`.
-- **`SHA256SUMS.txt`**: checksums dos arquivos.
+- **`SaveBeforeDeath-<version>-setup.exe`**: installer. Installs only for your user (no administrator prompt) in `%LOCALAPPDATA%\Programs\SaveBeforeDeath`.
+- **`SaveBeforeDeath-<version>-portable.zip`**: portable version; unzip it and run `SaveBeforeDeath.exe`.
+- **`SHA256SUMS.txt`**: checksums of the files.
 
-O executável ainda não é assinado digitalmente, então o Windows SmartScreen pode avisar na primeira execução ("Mais informações" → "Executar assim mesmo").
+The executable is not digitally signed yet, so Windows SmartScreen may warn you on first run ("More info" → "Run anyway").
 
-### Vindo da versão 0.x (Tauri)
+### Coming from version 0.x (Tauri)
 
-- Os repositórios cadastrados, o histórico e as configurações são mantidos: a v1 usa a mesma pasta de dados (`%APPDATA%\com.savebeforedeath.desktop`).
-- **Desinstale a versão 0.x** em Configurações → Aplicativos antes ou depois de instalar a v1; os dois instaladores são diferentes e a 0.x não é removida automaticamente.
-- Se "Iniciar com o Windows" estava ligado, abra a v1 e ligue a opção de novo em Configurações para que ela aponte para o novo executável.
+- Your registered repositories, history and settings are kept: v1 uses the same data folder (`%APPDATA%\com.savebeforedeath.desktop`).
+- **Uninstall version 0.x** in Settings → Apps before or after installing v1; the two installers are different and 0.x is not removed automatically.
+- If "Start with Windows" was on, open v1 and turn the option on again in Settings so it points to the new executable.
 
-### Requisitos
+### Requirements
 
-- Windows 10 (1809+) ou 11, x64.
-- [Git](https://git-scm.com/downloads) instalado. Sem ele o app mostra como instalar e fica bloqueado até o Git ser encontrado.
+- Windows 10 (1809+) or 11, x64.
+- [Git](https://git-scm.com/downloads) installed. Without it the app shows how to install it and stays locked until Git is found.

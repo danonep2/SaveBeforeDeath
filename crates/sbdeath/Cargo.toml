@@ -3,7 +3,7 @@ name = "sbdeath"
 version = "1.2.0"
 edition = "2021"
 publish = false
-description = "CLI do SaveBeforeDeath: as mesmas ações do app, pelo terminal."
+description = "SaveBeforeDeath CLI: the same actions as the app, from the terminal."
 license = "MIT"
 
 [dependencies]

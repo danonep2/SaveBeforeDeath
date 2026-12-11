@@ -1,257 +1,260 @@
 # SaveBeforeDeath
 
-![SaveBeforeDeath: cópias locais dos seus repositórios Git, sempre atualizadas](assets/banner.png)
+![SaveBeforeDeath: local copies of your Git repositories, always up to date](assets/banner.png)
 
-App desktop para Windows e Linux que mantém **cópias locais de repositórios Git sempre atualizadas**.
-Você cadastra as origins e o app faz o `fetch`/`pull` periodicamente em segundo plano. Se um repositório
-sumir do remoto, sua cópia local continua salva e ele aparece como **Offline**.
+Desktop app for Windows and Linux that keeps **local copies of Git repositories always up to date**.
+You register the origins and the app runs `fetch`/`pull` periodically in the background. If a repository
+disappears from the remote, your local copy stays safe and it shows up as **Offline**.
 
-Roda 100% local: sem servidor, sem conta, sem nuvem. A única comunicação externa é o próprio `git fetch`
-(e, ao cadastrar uma origin do GitHub/GitLab, a consulta pública à API da plataforma).
+Runs 100% locally: no server, no account, no cloud. The only outside traffic is `git fetch` itself
+(and, when you register a GitHub/GitLab origin, a public query to the platform's API).
 
-A interface é nativa (Win32 no Windows, GTK 4 no Linux), feita com o [Native Shell (nsh)](https://nsh.dev/)
-em Rust: sem WebView, em um único processo e com cerca de 60 MB de memória.
+The interface is native (Win32 on Windows, GTK 4 on Linux), built with [Native Shell (nsh)](https://nsh.dev/)
+in Rust: no WebView, a single process and about 60 MB of memory.
 
-## Funcionalidades
+## Features
 
-- Cadastro de várias origins (HTTPS, SSH ou caminho local), com branch, pasta e intervalo próprios; ao colar a URL
-  o app consulta a origin (plataforma, descrição, visibilidade, estrelas, branches)
-- Sincronização automática: `git fetch` → `git merge --ff-only` (nunca sobrescreve mudanças locais)
-- Status por repositório: **Online**, **Offline** (fetch falhou: remoto removido, sem acesso ou sem rede) e **Erro** (o remoto respondeu, mas o merge falhou)
-- Cards no estilo do dashboard da Vercel, com ícone da plataforma (GitHub, GitLab, Git, pasta local), último commit,
-  branch, data do último commit e última sincronização; busca, filtros e layout em grade ou lista
-- Painel de detalhes, pausar/retomar, editar e remover (com opção de apagar a cópia local)
-- Histórico de atividade (clones, novos commits, erros, repositórios que ficaram offline)
-- Ícone na bandeja do sistema: fechar a janela mantém a sincronização rodando
-- Opção de iniciar com o sistema (minimizado na bandeja)
-- Instância única
-- Interface e CLI em português e inglês (Configurações → Idioma, ou `sbdeath lang`); no automático segue o
-  idioma do sistema (veja [Idiomas](#idiomas))
-- Atualização automática: a cada 30 min o app consulta as releases do GitHub e mostra a faixa
-  **Atualização disponível** com o botão **Atualizar** (veja [Atualizações](#atualizações))
-- Bloqueio com instruções quando o Git não está instalado
-- CLI `sbdeath` com as mesmas ações da interface, no mesmo banco (veja [CLI `sbdeath`](#cli-sbdeath)); funciona
-  com o app aberto ou fechado
+- Register many origins (HTTPS, SSH or a local path), each with its own branch, folder and interval; when you paste
+  the URL the app inspects the origin (platform, description, visibility, stars, branches)
+- Automatic sync: `git fetch` → `git merge --ff-only` (never overwrites local changes)
+- Status per repository: **Online**, **Offline** (fetch failed: remote removed, no access or no network) and **Error** (the remote answered, but the merge failed)
+- Cards in the style of the Vercel dashboard, with the platform icon (GitHub, GitLab, Git, local folder), last commit,
+  branch, date of the last commit and last sync; search, filters and grid or list layout
+- Details panel, pause/resume, edit and remove (optionally deleting the local copy)
+- Activity history (clones, new commits, errors, repositories that went offline)
+- System tray icon: closing the window keeps the sync running
+- Option to start with the system (minimized to the tray)
+- Single instance
+- Interface and CLI in English and Portuguese (Settings → Language, or `sbdeath lang`); on automatic it follows the
+  system language (see [Languages](#languages))
+- Automatic updates: every 30 min the app checks the GitHub releases and shows an **Update available** bar with an
+  **Update** button (see [Updates](#updates))
+- Lock screen with instructions when Git is not installed
+- `sbdeath` CLI with the same actions as the interface, on the same database (see [`sbdeath` CLI](#sbdeath-cli)); works
+  with the app open or closed
 
-## CLI `sbdeath`
+## `sbdeath` CLI
 
-O `sbdeath` faz pelo terminal tudo o que a interface faz. Os dois usam o mesmo banco de dados, então o CLI pode
-rodar com o app aberto: a janela se atualiza sozinha em até 2 segundos.
+`sbdeath` does from the terminal everything the interface does. Both use the same database, so the CLI can run
+while the app is open: the window refreshes by itself within 2 seconds.
 
-| Comando | O que faz |
+| Command | What it does |
 | --- | --- |
-| `sbdeath list [--status online\|offline\|error\|paused\|syncing\|pending] [-q texto]` | Lista os repositórios (alias `ls`) |
-| `sbdeath offline` | Lista os repositórios com remoto inacessível |
-| `sbdeath show <repo>` | Detalhes e atividade recente de um repositório |
-| `sbdeath inspect <url>` | Consulta a origin: plataforma, branches, descrição |
-| `sbdeath add <url> [--name] [--description] [-b branch] [--path] [-i 30m\|2h\|1d] [--no-sync]` | Cadastra e faz o primeiro clone |
-| `sbdeath edit <repo> [--name] [--description] [--url] [-b branch] [-i intervalo]` | Altera um repositório (`--branch=` volta à branch padrão) |
-| `sbdeath pause <repo>` / `sbdeath resume <repo>` | Pausa ou retoma a sincronização automática |
-| `sbdeath sync <repo>...` / `sbdeath sync --all` | Sincroniza agora, em paralelo |
-| `sbdeath remove <repo> [--delete-files] [-y]` | Remove o cadastro (e a pasta, se pedido); alias `rm` |
-| `sbdeath open <repo>` / `--repos` / `--data` | Abre a pasta no gerenciador de arquivos |
-| `sbdeath path <repo>` | Mostra o caminho da pasta |
-| `sbdeath activity [-r repo] [-k pull\|clone\|error\|offline\|added\|removed] [-n 20]` | Histórico de atividade |
-| `sbdeath config` / `config set <chave> <valor>` / `config reset <chave>` | Chaves: `repos-dir`, `close-to-tray`, `autostart`, `auto-update` |
-| `sbdeath doctor [--download]` | Verifica git, pastas e banco; `--download` abre a página do Git |
-| `sbdeath gui` | Abre o app (ou traz a janela para a frente) |
-| `sbdeath lang` / `sbdeath lang <en\|ptbr\|auto>` | Mostra ou troca o idioma do app e do CLI |
+| `sbdeath list [--status online\|offline\|error\|paused\|syncing\|pending] [-q text]` | Lists the repositories (alias `ls`) |
+| `sbdeath offline` | Lists the repositories whose remote is unreachable |
+| `sbdeath show <repo>` | Details and recent activity of a repository |
+| `sbdeath inspect <url>` | Inspects the origin: platform, branches, description |
+| `sbdeath add <url> [--name] [--description] [-b branch] [--path] [-i 30m\|2h\|1d] [--no-sync]` | Registers it and runs the first clone |
+| `sbdeath edit <repo> [--name] [--description] [--url] [-b branch] [-i interval]` | Changes a repository (`--branch=` goes back to the default branch) |
+| `sbdeath pause <repo>` / `sbdeath resume <repo>` | Pauses or resumes the automatic sync |
+| `sbdeath sync <repo>...` / `sbdeath sync --all` | Syncs now, in parallel |
+| `sbdeath remove <repo> [--delete-files] [-y]` | Removes it (and the folder, if asked); alias `rm` |
+| `sbdeath open <repo>` / `--repos` / `--data` | Opens the folder in the file manager |
+| `sbdeath path <repo>` | Prints the folder path |
+| `sbdeath activity [-r repo] [-k pull\|clone\|error\|offline\|added\|removed] [-n 20]` | Activity history |
+| `sbdeath config` / `config set <key> <value>` / `config reset <key>` | Keys: `repos-dir`, `close-to-tray`, `autostart`, `auto-update` |
+| `sbdeath doctor [--download]` | Checks git, folders and database; `--download` opens the Git download page |
+| `sbdeath gui` | Opens the app (or brings its window to the front) |
+| `sbdeath lang` / `sbdeath lang <en\|ptbr\|auto>` | Shows or changes the language of the app and the CLI |
 
-- `<repo>` aceita o nome, parte do nome, o nome da pasta, o id ou o começo do id.
-- `--json` em qualquer comando gera saída para scripts; `--data-dir` troca a pasta de dados.
-- Códigos de saída: `0` ok, `1` erro, `2` uso incorreto, `3` git não encontrado, `4` alguma sincronização falhou.
+- `<repo>` accepts the name, part of the name, the folder name, the id or the beginning of the id.
+- `--json` on any command prints output for scripts; `--data-dir` changes the data folder.
+- Exit codes: `0` ok, `1` error, `2` wrong usage, `3` git not found, `4` some sync failed.
 
-**Onde vem o `sbdeath`:**
+**Where `sbdeath` comes from:**
 
-- **Windows, instalador:** fica na pasta do app (`%LOCALAPPDATA%\Programs\SaveBeforeDeath`), que o instalador
-  coloca no `PATH` do usuário e tira ao desinstalar. Abra um terminal novo e rode `sbdeath doctor`.
-- **Windows, `.zip` portátil:** `sbdeath.exe` está na pasta, ao lado do app; o `PATH` fica por sua conta.
-- **Linux, `.tar.gz`:** `sbdeath` está na pasta, ao lado do app. Para usar de qualquer lugar:
-  `ln -s "$PWD/sbdeath" ~/.local/bin/sbdeath`. O AppImage traz só o app.
+- **Windows, installer:** it sits in the app folder (`%LOCALAPPDATA%\Programs\SaveBeforeDeath`), which the installer
+  adds to the user `PATH` and removes on uninstall. Open a new terminal and run `sbdeath doctor`.
+- **Windows, portable `.zip`:** `sbdeath.exe` is in the folder, next to the app; the `PATH` is up to you.
+- **Linux, `.tar.gz`:** `sbdeath` is in the folder, next to the app. To use it from anywhere:
+  `ln -s "$PWD/sbdeath" ~/.local/bin/sbdeath`. The AppImage ships only the app.
 
-`sbdeath gui` e `sbdeath config set autostart` procuram o app na mesma pasta do `sbdeath`.
+`sbdeath gui` and `sbdeath config set autostart` look for the app in the same folder as `sbdeath`.
 
-## Requisitos
+## Requirements
 
-- **Windows** 10 (1809+) ou 11, x64
-- **Linux** x86_64 com glibc 2.39+ e GTK 4.14+: Ubuntu 24.04+, Debian 13+, Fedora 40+ ou equivalente
-  (o runtime do nsh não roda em distros mais antigas, como o Ubuntu 22.04)
-- [Git](https://git-scm.com/) instalado (no Linux: `sudo apt install git`, `sudo dnf install git`…)
-- Para repositórios privados, as credenciais precisam já estar configuradas no Git (Git Credential Manager, chave SSH
-  ou outro credential helper). O app nunca pede senha.
+- **Windows** 10 (1809+) or 11, x64
+- **Linux** x86_64 with glibc 2.39+ and GTK 4.14+: Ubuntu 24.04+, Debian 13+, Fedora 40+ or equivalent
+  (the nsh runtime does not run on older distros, such as Ubuntu 22.04)
+- [Git](https://git-scm.com/) installed (on Linux: `sudo apt install git`, `sudo dnf install git`…)
+- For private repositories, credentials must already be set up in Git (Git Credential Manager, SSH key
+  or another credential helper). The app never asks for a password.
 
 ### Linux
 
-- **Pacotes:** `SaveBeforeDeath-<versão>-x86_64.AppImage` (roda sem instalar: `chmod +x` e abra) e
-  `SaveBeforeDeath-<versão>-linux-x86_64.tar.gz` (pasta com o executável, o `.desktop` e o metainfo do AppStream).
-  O GTK 4 e o WebKitGTK 6.0 não vão dentro do pacote: precisam estar instalados no sistema (o runtime do nsh
-  usa os dois). No Ubuntu/Debian: `sudo apt install libgtk-4-1 libwebkitgtk-6.0-4`; no Fedora: `sudo dnf install gtk4 webkitgtk6.0`.
-  Sem FUSE, rode o AppImage com `APPIMAGE_EXTRACT_AND_RUN=1`.
-- **Bandeja:** o ícone usa StatusNotifierItem. KDE, XFCE, Cinnamon e o Ubuntu mostram por padrão; no GNOME puro
-  (ex.: Fedora) é preciso a extensão *AppIndicator and KStatusNotifierItem Support*. Sem ela, ao fechar a janela o
-  app continua rodando: abra-o de novo pelo menu de aplicativos para trazer a janela de volta, ou desligue
-  **Continuar na bandeja ao fechar** nas Configurações.
-- **Credenciais:** normalmente não há Git Credential Manager. Para repositórios privados, use chave SSH
-  (com `ssh-agent`) ou configure um credential helper (`libsecret`, `store`…).
-- **Iniciar com o sistema** cria `~/.config/autostart/SaveBeforeDeath.desktop` (num AppImage, aponta para o
-  próprio `.AppImage`).
+- **Packages:** `SaveBeforeDeath-<version>-x86_64.AppImage` (runs without installing: `chmod +x` and open it) and
+  `SaveBeforeDeath-<version>-linux-x86_64.tar.gz` (folder with the executable, the `.desktop` file and the AppStream metainfo).
+  GTK 4 and WebKitGTK 6.0 are not bundled: they must be installed on the system (the nsh runtime
+  uses both). On Ubuntu/Debian: `sudo apt install libgtk-4-1 libwebkitgtk-6.0-4`; on Fedora: `sudo dnf install gtk4 webkitgtk6.0`.
+  Without FUSE, run the AppImage with `APPIMAGE_EXTRACT_AND_RUN=1`.
+- **Tray:** the icon uses StatusNotifierItem. KDE, XFCE, Cinnamon and Ubuntu show it by default; plain GNOME
+  (e.g. Fedora) needs the *AppIndicator and KStatusNotifierItem Support* extension. Without it, closing the window
+  keeps the app running: open it again from the applications menu to bring the window back, or turn off
+  **Keep running in the tray when closed** in Settings.
+- **Credentials:** there is usually no Git Credential Manager. For private repositories, use an SSH key
+  (with `ssh-agent`) or set up a credential helper (`libsecret`, `store`…).
+- **Start with the system** creates `~/.config/autostart/SaveBeforeDeath.desktop` (in an AppImage, it points to the
+  `.AppImage` itself).
 
-## Desenvolvimento
+## Development
 
-Pré-requisitos: [Rust](https://rustup.rs/) e o [nsh](https://nsh.dev/docs/installation) 0.7.2.
+Prerequisites: [Rust](https://rustup.rs/) and [nsh](https://nsh.dev/docs/installation) 0.7.2.
 
-No **Windows**, também a toolchain MSVC e o Visual Studio Build Tools (C++):
+On **Windows**, also the MSVC toolchain and the Visual Studio Build Tools (C++):
 
 ```powershell
 $env:NSH_VERSION = 'v0.7.2'; irm https://nsh.dev/install.ps1 | iex
 ```
 
-No **Linux** (Ubuntu 24.04+/Debian), o GTK 4 de desenvolvimento e o clang:
+On **Linux** (Ubuntu 24.04+/Debian), the GTK 4 development files and clang:
 
 ```bash
 sudo apt install build-essential libgtk-4-dev libwebkitgtk-6.0-dev clang
 curl -fsSL https://nsh.dev/install.sh | NSH_VERSION=v0.7.2 sh
 ```
 
-**Testar no Linux a partir do Windows:** use o WSL2 com WSLg e Ubuntu 24.04, com as dependências acima e o Rust
-instalados dentro do WSL, e rode `cargo run --release` na pasta do projeto: a janela abre no Windows. Use
-`CARGO_TARGET_DIR=~/sbd-target` para compilar fora de `/mnt/c` (bem mais rápido e não mistura com o `target`
-do Windows). Bandeja e inicialização automática não são representativas no WSL: teste esses pontos numa VM.
+**Testing on Linux from Windows:** use WSL2 with WSLg and Ubuntu 24.04, with the dependencies above and Rust
+installed inside WSL, and run `cargo run --release` in the project folder: the window opens on Windows. Use
+`CARGO_TARGET_DIR=~/sbd-target` to build outside `/mnt/c` (much faster, and it does not mix with the Windows
+`target`). Tray and autostart are not representative in WSL: test those in a VM.
 
-Rodar:
+Run:
 
 ```powershell
 cargo run --release
 ```
 
-Rodar o CLI:
+Run the CLI:
 
 ```powershell
 cargo run -p sbdeath -- list
 ```
 
-Testes (Rust, do app, do núcleo e do CLI, e o teste headless da interface em `App.test.tsx`):
+Tests (Rust tests of the app, the core and the CLI, and the headless interface test in `App.test.tsx`):
 
 ```powershell
 cargo test --workspace
 nsh test
 ```
 
-Gerar o instalador e a versão portátil do Windows (precisa do [Inno Setup 6](https://jrsoftware.org/isdl.php)):
+`App.test.tsx` looks for Portuguese texts: run `nsh test` with the app in Portuguese (`SBD_LANG=ptbr`).
+
+Build the Windows installer and portable version (requires [Inno Setup 6](https://jrsoftware.org/isdl.php)):
 
 ```powershell
 ./.github/scripts/package.ps1 -Version 1.0.0
 ```
 
-Gerar o AppImage e o `.tar.gz` do Linux (precisa do
-[appimagetool](https://github.com/AppImage/appimagetool/releases) no `PATH` ou em `NSH_APPIMAGETOOL`):
+Build the Linux AppImage and `.tar.gz` (requires
+[appimagetool](https://github.com/AppImage/appimagetool/releases) on the `PATH` or in `NSH_APPIMAGETOOL`):
 
 ```bash
 ./.github/scripts/package-linux.sh 1.0.0
 ```
 
-Os arquivos ficam em `dist/`. Cada sistema só gera os próprios pacotes.
+The files go to `dist/`. Each system builds only its own packages.
 
-### Dados
+### Data
 
-Tudo fica num banco SQLite, `savebeforedeath.db`, na pasta de dados (`SBD_DATA_DIR`). Ele usa o modo WAL, então
-o app e o `sbdeath` podem ler e gravar ao mesmo tempo:
+Everything lives in a SQLite database, `savebeforedeath.db`, in the data folder (`SBD_DATA_DIR`). It uses WAL mode, so
+the app and `sbdeath` can read and write at the same time:
 
-- cada alteração é uma transação que mexe só nas linhas necessárias, então nada é sobrescrito;
-- a sincronização de um repositório é reservada no banco e renovada enquanto o git roda; se o processo morrer,
-  a reserva vence em até 2 minutos;
-- o app confere a cada 2 segundos se outro processo gravou algo e atualiza a janela.
+- each change is a transaction that touches only the rows it needs, so nothing is overwritten;
+- the sync of a repository is reserved in the database and renewed while git runs; if the process dies,
+  the reservation expires within 2 minutes;
+- every 2 seconds the app checks whether another process wrote something and refreshes the window.
 
-Na primeira abertura, os `repos.json`, `activity.json` e `settings.json` das versões anteriores são importados e
-renomeados para `.json.bak`. Um arquivo que não puder ser lido fica como está.
+On first launch, the `repos.json`, `activity.json` and `settings.json` files of earlier versions are imported and
+renamed to `.json.bak`. A file that cannot be read is left as it is.
 
-### Idiomas
+### Languages
 
-Os textos ficam em catálogos JSON, um por idioma, em `crates/sbd-core/locales/` (`ptbr.json`, `en.json`), usados pelo
-app e pelo CLI. No código, `t!("settings.title")` busca a chave no idioma atual; `{nome}` é um placeholder
-(`t!("confirm.body", name = r.name)`) e um objeto `{"one": …, "other": …}` é um plural escolhido pelo argumento `count`.
-O idioma escolhido fica no banco (configuração `language`): trocar pelo app ou por `sbdeath lang` vale para os dois.
-Os nomes dos comandos e opções do CLI não são traduzidos, só as mensagens e a ajuda.
+Texts live in JSON catalogs, one per language, in `crates/sbd-core/locales/` (`ptbr.json`, `en.json`), used by both
+the app and the CLI. In the code, `t!("settings.title")` looks the key up in the current language; `{name}` is a placeholder
+(`t!("confirm.body", name = r.name)`) and an object `{"one": …, "other": …}` is a plural picked by the `count` argument.
+`ptbr` is the reference catalog: a key missing in another language falls back to it.
+The chosen language is stored in the database (the `language` setting): changing it in the app or with `sbdeath lang` applies to both.
+CLI command and option names are not translated, only the messages and the help.
 
-**Para adicionar um idioma:**
+**To add a language:**
 
-1. Copie `crates/sbd-core/locales/ptbr.json` para `<código>.json` (ex.: `es.json`) e traduza os valores, mantendo as
-   chaves e os placeholders.
-2. Acrescente uma entrada em `LANGUAGES` (`crates/sbd-core/src/i18n.rs`): código, língua ISO (para casar com o idioma
-   do sistema), nome no próprio idioma, regra de plural e formato de data.
-3. Rode `cargo test`: os testes acusam chaves faltando, sobrando ou com placeholders diferentes do `ptbr`.
+1. Copy `crates/sbd-core/locales/ptbr.json` to `<code>.json` (e.g. `es.json`) and translate the values, keeping the
+   keys and the placeholders.
+2. Add an entry to `LANGUAGES` (`crates/sbd-core/src/i18n.rs`): code, ISO language (to match the system
+   language), name in the language itself, plural rule and date format.
+3. Run `cargo test`: the tests report keys that are missing, extra or with placeholders different from `ptbr`.
 
-O seletor nas Configurações e o `sbdeath lang` passam a oferecer o novo idioma sozinhos.
+The selector in Settings and `sbdeath lang` start offering the new language on their own.
 
-### Variáveis de ambiente (opcionais, úteis para testes)
+### Environment variables (optional, useful for tests)
 
-| Variável         | Padrão no Windows                        | Padrão no Linux                                    |
+| Variable         | Default on Windows                       | Default on Linux                                   |
 | ---------------- | ---------------------------------------- | -------------------------------------------------- |
 | `SBD_DATA_DIR`   | `%APPDATA%\com.savebeforedeath.desktop`  | `~/.local/share/com.savebeforedeath.desktop`       |
-| `SBD_REPOS_DIR`  | `Documentos\SaveBeforeDeath`             | `<pasta Documentos do XDG>/SaveBeforeDeath` (sem ela, `~/SaveBeforeDeath`) |
-| `SBD_LANG`       | o escolhido em Configurações / `sbdeath lang` | idem (força `en` ou `ptbr`, por cima da escolha salva) |
+| `SBD_REPOS_DIR`  | `Documents\SaveBeforeDeath`              | `<XDG Documents folder>/SaveBeforeDeath` (without it, `~/SaveBeforeDeath`) |
+| `SBD_LANG`       | the one chosen in Settings / `sbdeath lang` | same (forces `en` or `ptbr`, over the saved choice) |
 
-## CI e releases
+## CI and releases
 
-- **CI** ([`ci.yml`](.github/workflows/ci.yml)): em todo PR e push no `main`, roda os testes e gera os pacotes
-  do Windows e do Linux (Ubuntu 24.04), disponíveis como artefatos do run.
-- **Release** ([`release.yml`](.github/workflows/release.yml)): **apenas manual**.
-  1. No GitHub, abra **Actions → Release → Run workflow**
-  2. Escolha a branch (normalmente `main`) e informe:
-     - **Versão**: `1.0.0` (sem o `v`). Para pré-release use sufixo numérico, ex.: `1.1.0-1`
-     - **Rascunho**: marcado por padrão. A release fica como rascunho para você revisar e publicar
-     - **Pré-release**: marca a release como pré-lançamento
-  3. O workflow valida a versão e, em paralelo no Windows e no Linux, atualiza `nsh.json`, `Cargo.toml` e
-     `Cargo.lock`, roda os testes e gera `SaveBeforeDeath-<versão>-setup.exe`, `SaveBeforeDeath-<versão>-portable.zip`,
-     `SaveBeforeDeath-<versão>-x86_64.AppImage` e `SaveBeforeDeath-<versão>-linux-x86_64.tar.gz`. Depois junta tudo
-     com um `SHA256SUMS.txt` e, **só se os dois builds derem certo**, commita `chore(release): vX.Y.Z`, cria a tag e a release. O texto de
-     [`.github/release-notes.md`](.github/release-notes.md) vai no topo das notas; edite-o antes de cada release.
+- **CI** ([`ci.yml`](.github/workflows/ci.yml)): on every PR and push to `main`, runs the tests and builds the
+  Windows and Linux (Ubuntu 24.04) packages, available as artifacts of the run.
+- **Release** ([`release.yml`](.github/workflows/release.yml)): **manual only**.
+  1. On GitHub, open **Actions → Release → Run workflow**
+  2. Pick the branch (usually `main`) and fill in:
+     - **Version**: `1.0.0` (without the `v`). For a pre-release use a numeric suffix, e.g. `1.1.0-1`
+     - **Draft**: checked by default. The release stays a draft for you to review and publish
+     - **Pre-release**: marks the release as a pre-release
+  3. The workflow validates the version and, in parallel on Windows and Linux, updates `nsh.json`, `Cargo.toml` and
+     `Cargo.lock`, runs the tests and builds `SaveBeforeDeath-<version>-setup.exe`, `SaveBeforeDeath-<version>-portable.zip`,
+     `SaveBeforeDeath-<version>-x86_64.AppImage` and `SaveBeforeDeath-<version>-linux-x86_64.tar.gz`. Then it gathers everything
+     with a `SHA256SUMS.txt` and, **only if both builds succeed**, commits `chore(release): vX.Y.Z`, creates the tag and the release. The text of
+     [`.github/release-notes.md`](.github/release-notes.md) goes at the top of the notes; edit it before each release.
 
-### Atualizações
+### Updates
 
-O app consulta `https://api.github.com/repos/danonep2/SabeBeforeDeath/releases/latest` ao abrir e a cada 30 min
-(dá para desligar em **Configurações → Verificar atualizações automaticamente**). Esse endpoint ignora rascunhos e
-pré-releases, então **uma versão só chega aos usuários quando a release é publicada** e não está marcada como pré-release.
+The app queries `https://api.github.com/repos/danonep2/SabeBeforeDeath/releases/latest` on launch and every 30 min
+(it can be turned off in **Settings → Check for updates automatically**). That endpoint ignores drafts and
+pre-releases, so **a version only reaches users once the release is published** and not marked as a pre-release.
 
-Ao clicar em **Atualizar**, o app baixa `SaveBeforeDeath-<versão>-setup.exe`, confere o hash com o `SHA256SUMS.txt`
-da release, roda o instalador em modo silencioso e fecha. O app reabre sozinho ao fim da instalação. Na versão portátil
-do Windows, no Linux (AppImage e `.tar.gz`) e no `cargo run`, o aviso aparece igual, mas o botão só abre a página da release. Para isso funcionar:
+When you click **Update**, the app downloads `SaveBeforeDeath-<version>-setup.exe`, checks its hash against the release's
+`SHA256SUMS.txt`, runs the installer silently and closes. The app reopens by itself when the installation ends. In the Windows
+portable version, on Linux (AppImage and `.tar.gz`) and with `cargo run`, the notice shows the same way, but the button only opens the release page. For this to work:
 
-- o repositório precisa ser público (a consulta é anônima: 60 requisições/hora por IP);
-- os nomes dos assets (`*-setup.exe` e `SHA256SUMS.txt`) não podem mudar;
-- a versão é comparada pelo semver: `1.1.0-1` vem antes de `1.1.0`. O repositório e o intervalo ficam em [`src/update.rs`](src/update.rs).
+- the repository must be public (the query is anonymous: 60 requests/hour per IP);
+- the asset names (`*-setup.exe` and `SHA256SUMS.txt`) must not change;
+- versions are compared by semver: `1.1.0-1` comes before `1.1.0`. The repository and the interval live in [`src/update.rs`](src/update.rs).
 
-Para mudar a versão localmente sem publicar:
+To change the version locally without publishing:
 
 ```powershell
 ./.github/scripts/set-version.ps1 -Version 1.0.0
 ```
 
-## Estrutura
+## Structure
 
 ```
-nsh.json           Metadados do app para o nsh (id, versão, instância única)
-assets/icon.png    Ícone do app (1024×1024)
-assets/banner.png  Banner do README (2560×1280)
-src/               O app (interface nsh)
-  main.rs          `cargo run`: abre o app direto no backend nativo (Win32 ou GTK 4)
-  lib.rs           Raiz da interface: estado, janela e bandeja
-  views.rs         Telas: repositórios, atividade, offline e configurações
-  dialogs.rs       Detalhes, formulário, remoção e bloqueio sem Git
-  ui.rs            Componentes, ícones e formatação
-  sync.rs          Agendador, avisos para a interface e comandos da interface
-  update.rs        Atualização automática pelas releases do GitHub
-crates/sbd-core/   Núcleo sem interface, usado pelo app e pelo CLI
-  db.rs            Banco SQLite: tabelas, migrações, importação dos JSON antigos, reserva de sincronização
-  service.rs       Regras: cadastrar, editar, remover, configurar e sincronizar
-  git.rs           Execução do git (fetch, merge, clone)
-  remote.rs        Consulta da origin antes do cadastro
-  store.rs         Modelos (repositório, evento, configurações)
-  paths.rs         Pastas de dados e de repositórios
-  autostart.rs     Iniciar com o sistema (registro no Windows, .desktop no Linux)
-  i18n.rs          Idiomas: catálogos, `t!`, plurais, idioma do sistema
-  locales/         Catálogos de textos (ptbr.json, en.json)
-crates/sbdeath/    CLI `sbdeath`
-.github/scripts/sbdeath.iss  Trecho do instalador que põe o sbdeath no PATH
-App.test.tsx       Teste headless da interface (`nsh test`)
+nsh.json           App metadata for nsh (id, version, single instance)
+assets/icon.png    App icon (1024×1024)
+assets/banner.png  README banner (2560×1280)
+src/               The app (nsh interface)
+  main.rs          `cargo run`: opens the app straight on the native backend (Win32 or GTK 4)
+  lib.rs           Interface root: state, window and tray
+  views.rs         Screens: repositories, activity, offline and settings
+  dialogs.rs       Details, form, removal and the no-Git lock screen
+  ui.rs            Components, icons and formatting
+  sync.rs          Scheduler, notices to the interface and interface commands
+  update.rs        Automatic updates from the GitHub releases
+crates/sbd-core/   Core without interface, used by the app and the CLI
+  db.rs            SQLite database: tables, migrations, import of the old JSON files, sync reservation
+  service.rs       Rules: register, edit, remove, configure and sync
+  git.rs           Running git (fetch, merge, clone)
+  remote.rs        Inspecting the origin before registering it
+  store.rs         Models (repository, event, settings)
+  paths.rs         Data and repositories folders
+  autostart.rs     Start with the system (registry on Windows, .desktop on Linux)
+  i18n.rs          Languages: catalogs, `t!`, plurals, system language
+  locales/         Text catalogs (ptbr.json, en.json)
+crates/sbdeath/    `sbdeath` CLI
+.github/scripts/sbdeath.iss  Installer section that adds sbdeath to the PATH
+App.test.tsx       Headless interface test (`nsh test`)
 ```

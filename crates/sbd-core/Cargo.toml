@@ -3,7 +3,7 @@ name = "sbd-core"
 version = "1.2.0"
 edition = "2021"
 publish = false
-description = "Núcleo do SaveBeforeDeath (banco, git, regras), compartilhado pelo app e pelo CLI sbdeath."
+description = "SaveBeforeDeath core (database, git, rules), shared by the app and the sbdeath CLI."
 license = "MIT"
 
 [dependencies]

@@ -3,7 +3,7 @@ name = "save-before-death"
 version = "1.2.0"
 edition = "2021"
 publish = false
-description = "Mantém cópias locais de repositórios Git sempre atualizadas."
+description = "Keeps local copies of Git repositories always up to date."
 license = "MIT"
 
 # O app (esta raiz), o núcleo compartilhado e o CLI `sbdeath`.
